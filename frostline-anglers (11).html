@@ -1,0 +1,2705 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">
+<title>Frostline Anglers</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@500;600;700;800&family=Nunito+Sans:opsz,wght@6..12,400;6..12,600;6..12,700;6..12,800&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet">
+<style>
+/* =========================================================================
+   FROSTLINE ANGLERS — a skill-based ice-fishing arcade game.
+   No wagering of any kind: nothing is staked, nothing is lost by playing.
+   Fish Tokens are earned through hook-set timing + reel-tension skill,
+   and spent permanently on cosmetics. Rarity is gated by play progress.
+   ========================================================================= */
+
+:root{
+  /* ---- Design tokens ------------------------------------------------- */
+  --bg-deep:      #06131F;
+  --bg-mid:       #0C2438;
+  --bg-mid-2:     #123350;
+  --ice:          #8FE3EF;
+  --ice-dim:      #4C93A6;
+  --aurora-a:     #6EF2B3;
+  --aurora-b:     #B98CF2;
+  --aurora-c:     #6FB6FF;
+  --ember:        #FF9152;
+  --ember-dim:    #C96A38;
+  --snow:         #F5FBFF;
+  --gold:         #FFD166;
+  --ink:          #061520;
+  --panel-bg:     rgba(9, 30, 51, 0.80);
+  --panel-bg-2:   rgba(12, 36, 56, 0.92);
+  --panel-brd:    rgba(143, 227, 239, 0.18);
+  --danger:       #FF6B6B;
+  --safe:         #6EF2B3;
+  --caution:      #FFD166;
+
+  --font-display: 'Baloo 2', system-ui, sans-serif;
+  --font-body:    'Nunito Sans', system-ui, sans-serif;
+  --font-mono:    'JetBrains Mono', ui-monospace, monospace;
+
+  --radius-lg: 22px;
+  --radius-md: 14px;
+  --radius-sm: 9px;
+}
+
+*{ box-sizing: border-box; }
+html,body{
+  margin:0; padding:0; height:100%;
+  background: var(--bg-deep);
+  font-family: var(--font-body);
+  color: var(--snow);
+  overflow: hidden;
+  -webkit-tap-highlight-color: transparent;
+  user-select: none;
+}
+button{ font-family: inherit; }
+::selection{ background: var(--aurora-b); color:var(--ink); }
+
+/* Respect reduced motion */
+@media (prefers-reduced-motion: reduce){
+  *{ animation-duration: 0.001ms !important; animation-iteration-count: 1 !important; transition-duration: 0.001ms !important; }
+}
+
+/* =========================================================================
+   LOADING SCREEN
+   ========================================================================= */
+#loading{
+  position:fixed; inset:0; z-index:500;
+  background: radial-gradient(120% 100% at 50% 20%, var(--bg-mid-2), var(--bg-deep) 70%);
+  display:flex; flex-direction:column; align-items:center; justify-content:center; gap:18px;
+  transition: opacity .6s ease, visibility .6s ease;
+}
+#loading.hidden{ opacity:0; visibility:hidden; pointer-events:none; }
+.load-title{
+  font-family: var(--font-display); font-weight:800; font-size: clamp(28px, 6vw, 44px);
+  color: var(--snow); letter-spacing: .5px; text-align:center;
+  text-shadow: 0 0 24px rgba(110,242,179,.35);
+}
+.load-sub{ color: var(--ice-dim); font-size:14px; letter-spacing:.14em; text-transform:uppercase; }
+.load-bar{ width:min(260px, 60vw); height:6px; border-radius:6px; background: rgba(255,255,255,.08); overflow:hidden; }
+.load-bar-fill{ height:100%; width:0%; border-radius:6px;
+  background: linear-gradient(90deg, var(--aurora-a), var(--aurora-c), var(--aurora-b));
+  animation: loadfill 1.3s ease forwards; }
+@keyframes loadfill{ to{ width:100%; } }
+.load-flake{ position:absolute; color: rgba(245,251,255,.5); animation: snowfall linear infinite; }
+
+/* =========================================================================
+   APP SHELL
+   ========================================================================= */
+#app{
+  position:fixed; inset:0; display:flex; flex-direction:column;
+  background: linear-gradient(180deg, var(--bg-mid) 0%, var(--bg-deep) 60%);
+}
+
+/* ---- Header ---- */
+header.hud{
+  display:flex; align-items:center; justify-content:space-between;
+  padding: 12px 16px; z-index:20; position:relative;
+  padding-top: max(12px, env(safe-area-inset-top));
+}
+.balance-chip{
+  display:flex; align-items:center; gap:9px;
+  background: var(--panel-bg); border:1px solid var(--panel-brd);
+  padding: 8px 16px 8px 10px; border-radius: 999px;
+  backdrop-filter: blur(10px);
+  box-shadow: 0 4px 18px rgba(0,0,0,.25);
+}
+.token-icon{ width:26px; height:26px; flex-shrink:0; filter: drop-shadow(0 0 6px rgba(255,209,102,.55)); }
+.balance-num{ font-family: var(--font-mono); font-weight:700; font-size: 18px; color: var(--gold); letter-spacing:.2px; }
+.balance-label{ font-size:10px; color: var(--ice-dim); text-transform:uppercase; letter-spacing:.12em; margin-top:-2px; }
+.balance-text{ display:flex; flex-direction:column; line-height:1.1; }
+
+.hud-actions{ display:flex; gap:8px; }
+.icon-btn{
+  width:42px; height:42px; border-radius: 50%;
+  border:1px solid var(--panel-brd); background: var(--panel-bg);
+  color: var(--ice); display:flex; align-items:center; justify-content:center;
+  cursor:pointer; backdrop-filter: blur(10px);
+  transition: transform .15s ease, background .15s ease;
+}
+.icon-btn:hover{ background: rgba(143,227,239,.14); }
+.icon-btn:active{ transform: scale(.92); }
+.icon-btn svg{ width:20px; height:20px; }
+
+.signin-btn{ padding: 9px 14px; border-radius:999px; border:1px solid var(--panel-brd); background: var(--panel-bg);
+  color: var(--ice); font-family: var(--font-display); font-weight:700; font-size:12.5px; cursor:pointer;
+  backdrop-filter: blur(10px); white-space:nowrap; max-width:110px; overflow:hidden; text-overflow:ellipsis;
+  transition: background .15s ease, transform .15s ease; }
+.signin-btn:hover{ background: rgba(143,227,239,.14); }
+.signin-btn:active{ transform: scale(.95); }
+.signin-btn.logged-in{ color: var(--aurora-a); border-color: rgba(110,242,179,.4); background: rgba(110,242,179,.1); }
+
+/* ---- Scene (ice hole world) ---- */
+.scene-wrap{ flex:1; position:relative; overflow:hidden; }
+.scene{
+  position:absolute; inset:0;
+  background:
+    radial-gradient(60% 45% at 50% 8%, rgba(110,242,179,.12), transparent 60%),
+    linear-gradient(180deg, #0A2036 0%, #0C2A44 40%, #10334F 70%, #0B2438 100%);
+}
+
+/* Aurora bands */
+.aurora{ position:absolute; top:-5%; left:-10%; right:-10%; height:46%; pointer-events:none; mix-blend-mode: screen; opacity:.55; }
+.aurora span{
+  position:absolute; width:140%; height:70px; left:-20%;
+  background: linear-gradient(90deg, transparent, var(--aurora-a), var(--aurora-c), var(--aurora-b), transparent);
+  filter: blur(18px); border-radius: 50%;
+  animation: auroraDrift 14s ease-in-out infinite;
+  transform-origin: 50% 50%;
+}
+.aurora span:nth-child(2){ top:30px; animation-duration: 18s; animation-delay: -4s; opacity:.7; }
+.aurora span:nth-child(3){ top:60px; animation-duration: 22s; animation-delay: -9s; opacity:.5; }
+@keyframes auroraDrift{
+  0%,100%{ transform: translateX(-3%) scaleY(1); }
+  50%{ transform: translateX(3%) scaleY(1.3); }
+}
+
+/* Mountains + trees (pure CSS/SVG, original silhouettes) */
+.mountains{ position:absolute; left:0; right:0; bottom:34%; height:26%; }
+.mountains svg{ width:100%; height:100%; display:block; }
+.treeline{ position:absolute; left:0; right:0; bottom:32%; height:9%; display:flex; align-items:flex-end; justify-content:space-around; opacity:.9; }
+.tree{ width:0; height:0; border-left:9px solid transparent; border-right:9px solid transparent; border-bottom:26px solid #0E3A46; filter: drop-shadow(0 0 0 transparent); }
+.tree.tall{ border-bottom-width:36px; border-left-width:12px; border-right-width:12px; }
+
+/* Cabin — doubles as the shop entrance */
+.cabin{ position:absolute; bottom:33%; right:10%; width:78px; height:56px; z-index:3;
+  transform: scale(1.7); transform-origin: bottom center; cursor:pointer; }
+.cabin-label{ position:absolute; top:-22px; left:50%; transform: translateX(-50%); white-space:nowrap;
+  font-family: var(--font-display); font-weight:800; font-size:9px; letter-spacing:.08em;
+  color: var(--snow); background: var(--panel-bg); padding:2px 7px; border-radius:999px;
+  border:1px solid var(--panel-brd); }
+.cabin .body{ position:absolute; bottom:0; width:100%; height:64%; background: linear-gradient(180deg,#2B3B4E,#1B2836); border-radius: 3px 3px 0 0; }
+.cabin .roof{ position:absolute; top:0; left:-8px; right:-8px; height:0; border-left:47px solid transparent; border-right:47px solid transparent; border-bottom:26px solid #3A2A2E; }
+.cabin .window{ position:absolute; bottom:14px; left:28px; width:16px; height:14px; background: var(--gold); border-radius:2px; box-shadow: 0 0 16px 4px rgba(255,209,102,.7); animation: flicker 4s ease-in-out infinite; }
+@keyframes flicker{ 0%,100%{ opacity:1;} 48%{opacity:.75;} 50%{opacity:1;} 76%{opacity:.85;} }
+.cabin .smoke{ position:absolute; top:-14px; left:10px; width:5px; height:5px; border-radius:50%; background: rgba(255,255,255,.35); animation: smoke 4.5s linear infinite; }
+.cabin .smoke:nth-child(4){ animation-delay: 1.5s; left:12px; }
+.cabin .smoke:nth-child(5){ animation-delay: 3s; left:8px; }
+@keyframes smoke{ 0%{ transform: translate(0,0) scale(.6); opacity:.5;} 100%{ transform: translate(10px,-46px) scale(1.6); opacity:0; } }
+
+/* Ice sheet + snow ground */
+.ice-sheet{ position:absolute; left:0; right:0; bottom:0; top:56%;
+  background: linear-gradient(180deg, #CDEFF7 0%, #A9DCEA 12%, #6FB9CE 40%, #3D7E96 100%);
+  clip-path: ellipse(75% 100% at 50% 0%);
+}
+.ice-sheet::before{ content:""; position:absolute; inset:0; opacity:.18;
+  background:
+    repeating-linear-gradient(115deg, rgba(255,255,255,.5) 0 2px, transparent 2px 40px),
+    repeating-linear-gradient(35deg, rgba(255,255,255,.35) 0 1px, transparent 1px 60px);
+}
+
+/* Fishing hole */
+.hole-wrap{ position:absolute; left:50%; top:63%; width:min(46vw, 260px); aspect-ratio:1/1; transform: translate(-50%,-50%); z-index:5; }
+.hole{
+  position:absolute; inset:0; border-radius:50%;
+  background: radial-gradient(circle at 50% 42%, #0B4C63 0%, #073246 55%, #041D2B 100%);
+  box-shadow: inset 0 0 0 6px rgba(220,247,252,.85), inset 0 0 30px 10px rgba(0,0,0,.5), 0 8px 30px rgba(0,0,0,.4);
+}
+.hole-ripple{ position:absolute; inset:14%; border-radius:50%; border:2px solid rgba(143,227,239,.35); animation: ripple 3.2s ease-out infinite; }
+.hole-ripple.r2{ animation-delay: 1.1s; }
+.hole-ripple.r3{ animation-delay: 2.2s; }
+@keyframes ripple{ 0%{ transform: scale(.55); opacity:.6;} 100%{ transform: scale(1.15); opacity:0; } }
+
+/* Fish shadow swimming under ice, ambient only */
+.shadow-fish{ position:absolute; width:34px; height:14px; top:40%; left:-10%; opacity:.35;
+  background: radial-gradient(ellipse at 30% 50%, rgba(0,0,0,.55), transparent 70%);
+  border-radius:50%; animation: shadowSwim 9s linear infinite; }
+.shadow-fish.f2{ top:62%; animation-duration: 12s; animation-delay:-4s; width:22px; }
+.shadow-fish.f3{ top:24%; animation-duration: 15s; animation-delay:-8s; width:28px; }
+@keyframes shadowSwim{ 0%{ left:-15%; } 100%{ left:115%; } }
+
+/* Fishing line + rod tip indicator */
+.line-svg{ position:absolute; left:50%; top:-40%; width:6px; height:130%; transform: translateX(-50%); pointer-events:none; z-index:6; }
+.line-path{ stroke: var(--ice); stroke-width:2; fill:none; filter: drop-shadow(0 0 3px rgba(143,227,239,.5));
+  stroke-dasharray: 230; stroke-dashoffset: 230; transition: stroke-dashoffset 0.65s ease; }
+.line-svg.cast-out .line-path{ stroke-dashoffset: 0; }
+.bobber{ position:absolute; left:50%; top:0%; width:30px; height:30px; margin-left:-15px; margin-top:-15px;
+  border-radius:50%; z-index:7; transition: top .35s cubic-bezier(.2,.9,.3,1.1);
+  display:flex; align-items:center; justify-content:center; filter: drop-shadow(0 0 8px rgba(255,145,82,.55)); }
+.bobber svg{ width:100%; height:100%; }
+
+/* Hook-set aurora arc (signature element) */
+.hookset-wrap{ position:absolute; left:50%; top:8%; width:min(78vw,340px); transform: translateX(-50%); z-index:12; text-align:center;
+  opacity:0; pointer-events:none; transition: opacity .25s ease; }
+.hookset-wrap.active{ opacity:1; pointer-events:auto; }
+.hookset-svg{ width:100%; height:auto; overflow:visible; }
+.arc-track{ fill:none; stroke: rgba(255,255,255,.14); stroke-width:10; stroke-linecap:round; }
+.arc-zone{ fill:none; stroke: url(#zoneGrad); stroke-width:10; stroke-linecap:round; filter: drop-shadow(0 0 6px rgba(110,242,179,.7)); }
+.arc-dot{ filter: drop-shadow(0 0 8px rgba(255,255,255,.9)); }
+.hookset-hint{ font-family: var(--font-display); font-weight:700; font-size:15px; color: var(--snow);
+  text-shadow: 0 2px 8px rgba(0,0,0,.6); margin-top:-6px; letter-spacing:.02em; }
+.hookset-timer{ height:4px; width: 70%; margin: 6px auto 0; border-radius:4px; background: rgba(255,255,255,.15); overflow:hidden; }
+.hookset-timer-fill{ height:100%; background: linear-gradient(90deg, var(--aurora-a), var(--ember)); width:100%; }
+
+/* Big tap target for hookset (mobile friendly, whole hole is tappable) */
+.tap-catcher{ position:absolute; inset:0; z-index:11; cursor:pointer; }
+
+/* Reeling minigame */
+.reel-wrap{ position:absolute; left:50%; bottom:6%; width:min(84vw, 360px); transform: translateX(-50%); z-index:14;
+  opacity:0; pointer-events:none; transition: opacity .25s ease; }
+.reel-wrap.active{ opacity:1; pointer-events:auto; }
+.reel-panel{ background: var(--panel-bg-2); border:1px solid var(--panel-brd); border-radius: var(--radius-lg);
+  padding: 14px 16px 16px; backdrop-filter: blur(12px); box-shadow: 0 10px 30px rgba(0,0,0,.4); }
+.reel-title{ font-family: var(--font-display); font-weight:700; font-size:14px; text-align:center; color:var(--snow); margin-bottom:8px; letter-spacing:.03em; }
+.tension-track{ position:relative; height:16px; border-radius:10px; background: rgba(255,255,255,.08); overflow:hidden; margin-bottom:10px; }
+.tension-track.out-zone{ animation: tensionFlash 0.45s ease-in-out infinite; }
+@keyframes tensionFlash{ 0%,100%{ box-shadow: inset 0 0 0 rgba(255,107,107,0); } 50%{ box-shadow: inset 0 0 0 3px rgba(255,107,107,.9), 0 0 12px 2px rgba(255,107,107,.6); } }
+.tension-zone{ position:absolute; top:0; bottom:0; background: rgba(110,242,179,.28); border-left:2px solid var(--safe); border-right:2px solid var(--safe); }
+.tension-fill{ position:absolute; top:0; bottom:0; left:0; width:0%; border-radius:10px; transition: background .15s ease;
+  background: linear-gradient(90deg, var(--safe), var(--caution)); }
+.tension-fill.danger{ background: linear-gradient(90deg, var(--caution), var(--danger)); }
+.progress-track{ height:10px; border-radius:8px; background: rgba(255,255,255,.08); overflow:hidden; margin-bottom:12px; }
+.progress-fill{ height:100%; width:0%; border-radius:8px; background: linear-gradient(90deg, var(--aurora-c), var(--aurora-b)); transition: width .12s linear; }
+.reel-btn{
+  width:100%; padding: 15px; border-radius: var(--radius-md); border:none;
+  font-family: var(--font-display); font-weight:700; font-size:17px; letter-spacing:.03em;
+  background: linear-gradient(180deg, #FFA968, var(--ember)); color: #3A1B08;
+  box-shadow: 0 6px 0 var(--ember-dim), 0 10px 20px rgba(255,145,82,.25);
+  cursor:pointer; touch-action: none;
+}
+.reel-btn:active, .reel-btn.holding{ transform: translateY(4px); box-shadow: 0 2px 0 var(--ember-dim); }
+.reel-caption{ text-align:center; font-size:11.5px; color: var(--ice-dim); margin-top:8px; letter-spacing:.02em; }
+
+/* Catch celebration overlay */
+.celebrate{ position:absolute; inset:0; z-index:30; display:flex; align-items:center; justify-content:center; pointer-events:none; }
+.celebrate:not(.hidden){ pointer-events:auto; }
+.celebrate.shake{ animation: shake .5s ease; }
+@keyframes shake{ 0%,100%{ transform: translate(0,0);} 20%{ transform: translate(-6px,3px);} 40%{ transform: translate(6px,-3px);} 60%{ transform: translate(-4px,2px);} 80%{ transform: translate(4px,-2px);} }
+.catch-card{
+  background: var(--panel-bg-2); border:1px solid var(--panel-brd); border-radius: var(--radius-lg);
+  padding: 22px 26px; text-align:center; max-width: 320px; width: 88vw;
+  box-shadow: 0 20px 60px rgba(0,0,0,.55); transform: scale(.8); opacity:0;
+  animation: popIn .45s cubic-bezier(.2,1.4,.4,1) forwards;
+}
+@keyframes popIn{ to{ transform: scale(1); opacity:1; } }
+.catch-tier{ font-family: var(--font-display); font-weight:800; letter-spacing:.08em; text-transform:uppercase;
+  font-size:12px; padding: 4px 12px; border-radius:999px; display:inline-block; margin-bottom:10px; }
+.catch-tier.big{ background: rgba(255,209,102,.18); color: var(--gold); border:1px solid rgba(255,209,102,.4); }
+.catch-tier.epic{ background: rgba(185,140,242,.18); color: var(--aurora-b); border:1px solid rgba(185,140,242,.45); }
+.catch-tier.legendary{ background: linear-gradient(90deg, rgba(110,242,179,.25), rgba(185,140,242,.25)); color: var(--snow); border:1px solid rgba(255,255,255,.4); }
+.fish-render{ width:120px; height:70px; margin: 4px auto 8px; }
+.catch-name{ font-family: var(--font-display); font-weight:700; font-size:22px; color: var(--snow); }
+
+/* Fish rarity badges — separate from the skill-performance catch-tier badges above */
+.rarity-tag{ display:inline-block; font-family: var(--font-body); font-weight:800; font-size:9.5px;
+  text-transform:uppercase; letter-spacing:.07em; padding: 2px 8px; border-radius:999px; vertical-align:middle; }
+.rarity-tag.common{ background: rgba(110,242,179,.14); color: #6EF2B3; border:1px solid rgba(110,242,179,.35); }
+.rarity-tag.rare{ background: rgba(111,182,255,.16); color: #6FB6FF; border:1px solid rgba(111,182,255,.35); }
+.rarity-tag.epic{ background: rgba(185,140,242,.18); color: #B98CF2; border:1px solid rgba(185,140,242,.4); }
+.rarity-tag.legendary{ background: rgba(255,145,82,.18); color: #FF9152; border:1px solid rgba(255,145,82,.4); }
+.rarity-tag.mythic{ background: rgba(255,224,102,.22); color: #FFE066; border:1px solid rgba(255,224,102,.55);
+  box-shadow: 0 0 10px rgba(255,224,102,.5); }
+
+.skin-tag{ display:inline-block; font-family: var(--font-body); font-weight:800; font-size:9.5px;
+  text-transform:uppercase; letter-spacing:.07em; padding: 2px 8px; border-radius:999px; vertical-align:middle; }
+.skin-tag.gold{ background: linear-gradient(90deg,#FFF6D8,#FFD166,#B4841E); color:#3A2400; }
+.skin-tag.galaxy{ background: linear-gradient(90deg,#8C6FE0,#3D2A78); color:#fff; }
+.skin-tag.rainbow{ background: linear-gradient(90deg,#FF5A5A,#FFB25A,#FFE85A,#6EF2B3,#6FB6FF,#B98CF2); color:#1a1a1a; }
+
+/* Fish Index — a page of fish boxes */
+.index-grid{ display:grid; grid-template-columns: repeat(auto-fill, minmax(98px,1fr)); gap:10px; }
+.index-item{ position:relative; background: rgba(255,255,255,.04); border:1px solid var(--panel-brd);
+  border-radius: var(--radius-md); padding: 12px 8px 10px; text-align:center; }
+.index-item.locked{ border-style:dashed; }
+.index-thumb{ width:64px; height:auto; margin: 0 auto 6px; }
+.index-item.locked .index-thumb svg{ filter: grayscale(1) brightness(.55); opacity:.4; }
+.index-count{ position:absolute; top:7px; right:7px; background: var(--gold); color: var(--ink);
+  font-family: var(--font-mono); font-weight:800; font-size:10.5px; padding:1px 6px; border-radius:999px; }
+.index-name{ font-size:11px; font-weight:700; color: var(--snow); margin-bottom:5px; line-height:1.25; min-height:28px; display:flex; align-items:center; justify-content:center; }
+.index-item.locked .index-name{ color: var(--ice-dim); }
+.index-chance{ font-family: var(--font-mono); font-size:9.5px; color: var(--aurora-a); margin-bottom:5px; }
+.index-item.locked .index-chance{ color: var(--ice-dim); }
+.new-tag{ display:inline-block; background: var(--aurora-a); color: var(--ink); font-family: var(--font-display);
+  font-weight:800; font-size:9.5px; letter-spacing:.06em; padding:2px 7px; border-radius:999px; margin-bottom:4px; }
+.index-item .new-tag{ position:absolute; top:7px; left:7px; margin-bottom:0; }
+.catch-reward{ font-family: var(--font-mono); font-weight:700; color: var(--gold); font-size: 20px; margin-top:6px; }
+.catch-perf{ font-size:12px; color: var(--ice-dim); margin-top:4px; }
+.catch-close{ margin-top:16px; width:100%; padding:12px; border:none; border-radius: var(--radius-md);
+  background: rgba(143,227,239,.14); color: var(--ice); font-weight:700; font-family: var(--font-display); cursor:pointer; }
+
+/* Toast / message */
+.toast{ position:absolute; left:50%; top:12%; transform: translate(-50%,-10px); z-index:25;
+  background: var(--panel-bg-2); border:1px solid var(--panel-brd); padding: 9px 18px; border-radius: 999px;
+  font-family: var(--font-display); font-weight:600; font-size:13px; color: var(--snow);
+  opacity:0; transition: opacity .3s ease, transform .3s ease; pointer-events:none; white-space:nowrap; }
+.toast.show{ opacity:1; transform: translate(-50%,0); }
+
+/* Snow */
+.snowfield{ position:absolute; inset:0; pointer-events:none; overflow:hidden; z-index:8; }
+.flake{ position:absolute; top:-5%; color: rgba(255,255,255,.7); animation: snowfall linear infinite; }
+@keyframes snowfall{ 0%{ transform: translate(0,0) rotate(0deg);} 100%{ transform: translate(var(--drift,20px), 115vh) rotate(360deg); } }
+
+/* =========================================================================
+   BOTTOM PANEL
+   ========================================================================= */
+.bottom-panel{
+  position:relative; z-index:20; padding: 12px 16px; padding-bottom: max(14px, env(safe-area-inset-bottom));
+  background: linear-gradient(180deg, transparent, rgba(6,19,31,.65) 30%, rgba(6,19,31,.92));
+}
+.recent-strip{ display:flex; gap:7px; overflow-x:auto; padding-bottom:8px; scrollbar-width:none; }
+.recent-strip::-webkit-scrollbar{ display:none; }
+.recent-chip{ flex:0 0 auto; width:34px; height:34px; border-radius:50%; display:flex; align-items:center; justify-content:center;
+  background: var(--panel-bg); border:1px solid var(--panel-brd); font-size:16px; }
+.recent-chip.empty{ opacity:0; }
+
+.cast-row{ display:flex; align-items:center; gap:12px; }
+.cast-btn{
+  flex:1; padding: 17px; border-radius: var(--radius-lg); border:none; cursor:pointer;
+  font-family: var(--font-display); font-weight:800; font-size:19px; letter-spacing:.03em;
+  color: var(--ink);
+  background: linear-gradient(180deg, #8FF0D3, var(--aurora-a));
+  box-shadow: 0 6px 0 #3EAE86, 0 12px 24px rgba(110,242,179,.25);
+  transition: transform .1s ease, box-shadow .1s ease;
+}
+.cast-btn:active{ transform: translateY(5px); box-shadow: 0 1px 0 #3EAE86; }
+.cast-btn:disabled{ opacity:.45; cursor:not-allowed; box-shadow:none; transform:none; }
+.cast-btn .sub{ display:block; font-family: var(--font-body); font-weight:600; font-size:11px; opacity:.75; margin-top:1px; letter-spacing:.02em; }
+
+.depth-pill{ display:flex; flex-direction:column; align-items:center; justify-content:center; gap:1px;
+  background: var(--panel-bg); border:1px solid var(--panel-brd); border-radius: var(--radius-md); padding: 8px 12px; min-width:88px; }
+.depth-pill .n{ font-family: var(--font-mono); font-weight:700; font-size:15px; color: var(--ice); }
+.depth-pill .l{ font-size:8px; color: var(--ice-dim); text-transform:uppercase; letter-spacing:.08em; text-align:center; line-height:1.2; }
+
+/* =========================================================================
+   MODALS (shop / help / settings / welcome)
+   ========================================================================= */
+.modal-backdrop{ position:fixed; inset:0; background: rgba(4,12,20,.72); backdrop-filter: blur(4px);
+  z-index:100; display:flex; align-items:flex-end; justify-content:center;
+  opacity:0; pointer-events:none; transition: opacity .25s ease; }
+.modal-backdrop.show{ opacity:1; pointer-events:auto; }
+@media (min-width: 720px){ .modal-backdrop{ align-items:center; } }
+
+.modal{ background: var(--panel-bg-2); border:1px solid var(--panel-brd); border-radius: 22px 22px 0 0;
+  width:100%; max-width: 640px; max-height: 86vh; overflow-y:auto; padding: 18px 18px calc(18px + env(safe-area-inset-bottom));
+  transform: translateY(20px); transition: transform .25s ease;
+  box-shadow: 0 -10px 50px rgba(0,0,0,.5); }
+.modal-backdrop.show .modal{ transform: translateY(0); }
+@media (min-width: 720px){ .modal{ border-radius: 22px; max-height: 82vh; } }
+
+.modal-handle{ width:40px; height:4px; border-radius:4px; background: rgba(255,255,255,.2); margin: 0 auto 14px; }
+.modal-head{ display:flex; align-items:center; justify-content:space-between; margin-bottom: 14px; }
+.modal-title{ font-family: var(--font-display); font-weight:800; font-size:20px; color: var(--snow); }
+.modal-close{ width:34px; height:34px; border-radius:50%; border:none; background: rgba(255,255,255,.08); color: var(--snow);
+  cursor:pointer; display:flex; align-items:center; justify-content:center; font-size:16px; }
+
+.tabs{ display:flex; gap:6px; margin-bottom:14px; overflow-x:auto; }
+.tab{ padding:8px 14px; border-radius:999px; border:1px solid var(--panel-brd); background: transparent; color: var(--ice-dim);
+  font-weight:700; font-size:13px; cursor:pointer; white-space:nowrap; }
+.tab.active{ background: rgba(143,227,239,.14); color: var(--ice); border-color: rgba(143,227,239,.4); }
+
+.shop-grid{ display:grid; grid-template-columns: repeat(auto-fill, minmax(126px,1fr)); gap:10px; }
+.shop-item{ background: rgba(255,255,255,.04); border:1px solid var(--panel-brd); border-radius: var(--radius-md);
+  padding: 12px 10px; text-align:center; }
+.shop-swatch{ width:44px; height:44px; border-radius:50%; margin: 0 auto 8px; box-shadow: inset 0 0 0 2px rgba(255,255,255,.25); }
+.shop-swatch.lure-swatch{ background:none; box-shadow:none; display:flex; align-items:center; justify-content:center; }
+.shop-swatch.lure-swatch svg{ width:38px; height:38px; }
+.shop-name{ font-weight:700; font-size:12.5px; color: var(--snow); margin-bottom:2px; }
+.shop-boost{ font-size:10.5px; color: var(--aurora-a); font-weight:700; margin-bottom:4px; }
+.shop-price{ font-family: var(--font-mono); font-size:11.5px; color: var(--gold); margin-bottom:8px; }
+.shop-btn{ width:100%; padding:7px; border-radius:8px; border:none; font-weight:700; font-size:12px; cursor:pointer; }
+.shop-btn.buy{ background: var(--aurora-a); color: var(--ink); }
+.shop-btn.buy:disabled{ background: rgba(255,255,255,.1); color: rgba(255,255,255,.35); cursor:not-allowed; }
+.shop-btn.equip{ background: rgba(255,255,255,.1); color: var(--snow); }
+.shop-btn.equipped{ background: rgba(110,242,179,.18); color: var(--aurora-a); border:1px solid rgba(110,242,179,.4); }
+
+.help-section{ margin-bottom:18px; }
+.help-section h3{ font-family: var(--font-display); font-size:15px; color: var(--aurora-a); margin: 0 0 6px; }
+.help-section p{ font-size:13.5px; line-height:1.55; color: rgba(245,251,255,.85); margin:0 0 6px; }
+.species-row{ display:flex; align-items:center; gap:10px; padding:9px 0; border-bottom:1px solid rgba(255,255,255,.06); }
+.species-row:last-child{ border-bottom:none; }
+.species-row .sw{ width:34px; height:34px; flex-shrink:0; }
+.species-row .info{ flex:1; }
+.species-row .nm{ font-weight:700; font-size:13.5px; color: var(--snow); }
+.species-row .rw{ font-family: var(--font-mono); font-size:11.5px; color: var(--gold); }
+.species-row .lock{ font-size:10.5px; color: var(--ice-dim); }
+
+.settings-row{ display:flex; align-items:center; justify-content:space-between; padding: 13px 0; border-bottom:1px solid rgba(255,255,255,.06); }
+.settings-row:last-child{ border-bottom:none; }
+.settings-label{ font-weight:700; font-size:14px; color: var(--snow); }
+.settings-sub{ font-size:11.5px; color: var(--ice-dim); margin-top:2px; }
+.switch{ width:46px; height:26px; border-radius:999px; background: rgba(255,255,255,.15); position:relative; cursor:pointer; border:none; }
+.switch.on{ background: var(--aurora-a); }
+.switch .knob{ position:absolute; top:3px; left:3px; width:20px; height:20px; border-radius:50%; background:#fff; transition: left .18s ease; }
+.switch.on .knob{ left:23px; }
+.danger-btn{ width:100%; padding:13px; border-radius: var(--radius-md); border:1px solid rgba(255,107,107,.4);
+  background: rgba(255,107,107,.1); color: var(--danger); font-weight:700; cursor:pointer; margin-top:14px; }
+
+/* Account / local sign-in */
+.account-field{ margin-bottom:14px; }
+.account-field label{ display:block; font-size:11.5px; font-weight:700; color: var(--ice-dim);
+  text-transform:uppercase; letter-spacing:.06em; margin-bottom:6px; }
+.account-field input{ width:100%; padding:12px 14px; border-radius: var(--radius-md); border:1px solid var(--panel-brd);
+  background: rgba(255,255,255,.05); color: var(--snow); font-family: var(--font-body); font-size:14px; }
+.account-field input:focus{ outline:none; border-color: rgba(110,242,179,.5); }
+.account-error{ background: rgba(255,107,107,.12); border:1px solid rgba(255,107,107,.4); color: var(--danger);
+  font-size:12.5px; font-weight:600; padding:8px 12px; border-radius: var(--radius-sm); margin-bottom:12px; }
+
+.profile-section-label{ font-size:11.5px; font-weight:700; color: var(--ice-dim); text-transform:uppercase;
+  letter-spacing:.06em; margin-bottom:8px; }
+.profile-pic-row, .profile-bg-row{ display:flex; gap:10px; flex-wrap:wrap; }
+.profile-pic-swatch{ width:52px; height:52px; border-radius:50%; display:flex; align-items:center; justify-content:center;
+  border:2px solid transparent; cursor:pointer; }
+.profile-pic-swatch.selected{ border-color: var(--aurora-a); box-shadow: 0 0 10px rgba(110,242,179,.5); }
+.profile-bg-swatch{ width:34px; height:34px; border-radius:50%; cursor:pointer; border:2px solid transparent;
+  box-shadow: inset 0 0 0 1px rgba(255,255,255,.2); }
+.profile-bg-swatch.selected{ border-color: var(--snow); }
+
+.welcome-emoji{ text-align:center; font-size:44px; margin-bottom:6px; }
+
+/* Reset-tokens confirmation */
+.confirm-row{ display:flex; gap:10px; margin-top:12px; }
+.confirm-row button{ flex:1; padding:12px; border-radius: var(--radius-md); border:none; font-weight:700; cursor:pointer; }
+.confirm-cancel{ background: rgba(255,255,255,.08); color: var(--snow); }
+.confirm-ok{ background: var(--danger); color: #2A0808; }
+
+/* Trophy badge — appears once the mythic fish has been caught */
+.trophy-badge{ margin-left:8px; width:38px; height:38px; border-radius:50%; display:flex; align-items:center; justify-content:center;
+  background: rgba(255,224,102,.16); border:1px solid rgba(255,224,102,.55); color:#FFE066;
+  box-shadow: 0 0 12px rgba(255,224,102,.55); }
+.trophy-badge.hidden{ display:none; }
+.trophy-badge svg{ width:20px; height:20px; }
+
+/* Confetti burst for the mythic catch */
+.confetti-piece{ position:absolute; top:-6%; z-index:45; pointer-events:none; border-radius:2px;
+  animation-name: confettiFall; animation-timing-function: ease-in; animation-fill-mode: forwards; }
+@keyframes confettiFall{
+  0%{ transform: translate(0,0) rotate(0deg); opacity:1; }
+  100%{ transform: translate(var(--drift,0px), 120vh) rotate(var(--rot,220deg)); opacity:.85; }
+}
+
+/* Gold fish variant */
+.fish-render.gold-glow{ filter: drop-shadow(0 0 16px rgba(255,209,102,.85)); }
+.fish-render.galaxy-glow{ filter: drop-shadow(0 0 16px rgba(140,111,224,.85)); }
+.fish-render.rainbow-glow{ filter: drop-shadow(0 0 18px rgba(255,255,255,.85)); }
+.catch-tier.goldtag{ background: rgba(255,209,102,.22); color: var(--gold); border:1px solid rgba(255,209,102,.55); }
+.catch-tier.galaxytag{ background: linear-gradient(90deg, rgba(140,111,224,.35), rgba(23,15,51,.55)); color: #E4DBFF; border:1px solid rgba(140,111,224,.6); }
+.catch-tier.rainbowtag{ background: linear-gradient(90deg, rgba(255,90,90,.35), rgba(255,178,90,.35), rgba(255,232,90,.35), rgba(110,242,179,.35), rgba(111,182,255,.35), rgba(185,140,242,.35)); color: #fff; border:1px solid rgba(255,255,255,.6); }
+.tag-stack{ display:flex; flex-direction:column; align-items:center; gap:5px; margin-top:4px; }
+
+/* Rare Santa flyby + gift drop */
+.santa-flyby{ position:absolute; top:6%; left:-12%; font-size:30px; z-index:9; pointer-events:none;
+  animation: santaFly 4.2s linear forwards; }
+@keyframes santaFly{ 0%{ left:-12%; } 100%{ left:112%; } }
+.santa-gift{ position:absolute; top:8%; font-size:22px; z-index:9; pointer-events:none;
+  animation: giftFall 1.3s ease-in forwards; }
+@keyframes giftFall{ 0%{ top:8%; opacity:1; } 100%{ top:58%; opacity:1; } }
+
+/* Thermal fish — visible once the Fish Radar upgrade is bought */
+.thermal-fish{ position:absolute; width:30px; height:14px; border-radius:50%; opacity:0; pointer-events:none;
+  background: radial-gradient(ellipse at 40% 50%, rgba(255,120,60,.95), rgba(255,200,80,.45) 55%, transparent 80%);
+  filter: blur(1px); transition: opacity .4s ease; animation: shadowSwim 10s linear infinite; }
+.scene.radar-on .thermal-fish{ opacity:.9; }
+
+
+/* Quests */
+.quest-refresh{ font-size:11.5px; color: var(--ice-dim); margin-bottom:10px; }
+.quest-row{ padding:11px 0; border-bottom:1px solid rgba(255,255,255,.06); }
+.quest-row:last-child{ border-bottom:none; }
+.quest-row.done .quest-desc{ color: var(--aurora-a); }
+.quest-desc{ font-weight:700; font-size:13.5px; color: var(--snow); margin-bottom:6px; }
+.quest-bar{ height:8px; border-radius:8px; background: rgba(255,255,255,.08); overflow:hidden; margin-bottom:5px; }
+.quest-bar-fill{ height:100%; border-radius:8px; background: linear-gradient(90deg, var(--aurora-a), var(--aurora-c)); }
+.quest-sub{ font-size:11px; color: var(--ice-dim); }
+
+/* Utility */
+.hidden{ display:none !important; }
+
+@media (max-width: 420px){
+  .balance-num{ font-size:16px; }
+  .cast-btn{ font-size:17px; padding:15px; }
+  .depth-pill{ min-width:64px; padding:7px 8px; }
+}
+</style>
+</head>
+<body>
+
+<!-- ============================= LOADING SCREEN ============================= -->
+<div id="loading">
+  <div class="load-title">Frostline Anglers</div>
+  <div class="load-sub">Setting the lines…</div>
+  <div class="load-bar"><div class="load-bar-fill"></div></div>
+</div>
+
+<!-- ============================= APP SHELL ============================= -->
+<div id="app">
+
+  <header class="hud">
+    <div style="display:flex; align-items:center;">
+      <div class="balance-chip">
+        <svg class="token-icon" viewBox="0 0 32 32"><circle cx="16" cy="16" r="14" fill="#FFD166" stroke="#B4841E" stroke-width="2"/><path d="M10 16c2-5 10-5 12 0-2 5-10 5-12 0z" fill="#8C5B12" opacity=".55"/><circle cx="16" cy="16" r="3.2" fill="#B4841E"/></svg>
+        <div class="balance-text">
+          <span class="balance-num" id="balanceNum">0</span>
+          <span class="balance-label">Fish Tokens</span>
+        </div>
+      </div>
+      <div class="trophy-badge hidden" id="trophyBadge" title="Ancient Woolly Shark caught!">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 4h12v3a6 6 0 0 1-12 0V4z"/><path d="M6 5H3a3 3 0 0 0 3 4"/><path d="M18 5h3a3 3 0 0 1-3 4"/><path d="M12 13v3"/><path d="M8 20h8"/><path d="M9 20a3 3 0 0 1 3-3 3 3 0 0 1 3 3"/></svg>
+      </div>
+      <button class="icon-btn" id="btnAchievements" aria-label="Achievements" title="Achievements" style="margin-left:8px;">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <circle cx="12" cy="9" r="6"/>
+          <path d="M8 18l-2 4 6-2 6 2-2-4"/>
+          <path d="M9.3 9.2l1.8 1.8 3.4-3.6" stroke-width="1.8"/>
+        </svg>
+      </button>
+    </div>
+    <div class="hud-actions">
+      <button class="icon-btn" id="btnIndex" aria-label="Fish Index">
+        <svg viewBox="0 0 24 24" fill="currentColor" stroke="none">
+          <path d="M4 12c2.3-3.3 5.9-5.2 9-5.2 3.4 0 7.1 2 9 5.2-1.9 3.2-5.6 5.2-9 5.2-3.1 0-6.7-1.9-9-5.2z"/>
+          <path d="M4 12L0.6 8.3v7.4L4 12z"/>
+          <path d="M11.2 6.9c1-1.7 2.7-2.5 3.7-2.2-.3 1.4-1.5 2.6-2.7 3.2" opacity=".55"/>
+          <circle cx="16.3" cy="10.6" r="1.15" fill="#06131F"/>
+        </svg>
+      </button>
+      <button class="icon-btn" id="btnQuests" aria-label="Quests">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 3h10v16l-5-3-5 3z"/><path d="M9.5 8h5M9.5 11h5"/></svg>
+      </button>
+      <button class="icon-btn" id="btnHelp" aria-label="Help">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M9.5 9.2a2.5 2.5 0 0 1 4.8 1c0 1.6-2.3 1.8-2.3 3.4"/><circle cx="12" cy="17" r=".6" fill="currentColor"/></svg>
+      </button>
+      <button class="icon-btn" id="btnFriends" aria-label="Friends" title="Friends">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <circle cx="9.5" cy="8" r="3.3"/>
+          <path d="M3.5 19c0-3.5 2.8-6 6-6s6 2.5 6 6"/>
+          <path d="M18 7.5v5M15.5 10h5"/>
+        </svg>
+      </button>
+      <button class="signin-btn" id="btnAccount">Sign In</button>
+      <button class="icon-btn" id="btnSettings" aria-label="Settings">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 13a7.9 7.9 0 0 0 0-2l2-1.5-2-3.4-2.4.6a8 8 0 0 0-1.7-1L15 3h-4l-.3 2.7a8 8 0 0 0-1.7 1l-2.4-.6-2 3.4L6.6 11a7.9 7.9 0 0 0 0 2l-2 1.5 2 3.4 2.4-.6a8 8 0 0 0 1.7 1L11 21h4l.3-2.7a8 8 0 0 0 1.7-1l2.4.6 2-3.4-2-1.5z"/></svg>
+      </button>
+    </div>
+  </header>
+
+  <div class="scene-wrap">
+    <div class="scene" id="scene">
+      <div class="aurora"><span></span><span></span><span></span></div>
+
+      <div class="mountains">
+        <svg viewBox="0 0 400 100" preserveAspectRatio="none">
+          <polygon points="0,100 40,35 90,80 140,20 200,75 260,30 320,85 360,45 400,100" fill="#173B52"/>
+          <polygon points="0,100 60,55 120,90 180,50 240,95 300,55 360,90 400,70 400,100 0,100" fill="#0F2C40"/>
+        </svg>
+      </div>
+      <div class="treeline" id="treeline"></div>
+
+      <div class="cabin" id="cabinShopBtn" role="button" aria-label="Open shop">
+        <div class="cabin-label">SHOP</div>
+        <div class="roof"></div><div class="body"></div><div class="window"></div>
+        <div class="smoke"></div><div class="smoke"></div><div class="smoke"></div>
+      </div>
+
+      <div class="ice-sheet">
+        <div class="shadow-fish" style="animation-duration:9s; top:36%;"></div>
+        <div class="shadow-fish" style="animation-duration:12s; animation-delay:-4s; top:60%; width:22px;"></div>
+        <div class="shadow-fish" style="animation-duration:15s; animation-delay:-8s; top:22%; width:28px;"></div>
+        <div class="shadow-fish" style="animation-duration:11s; animation-delay:-2s; top:48%; width:26px;"></div>
+        <div class="shadow-fish" style="animation-duration:17s; animation-delay:-10s; top:70%; width:20px;"></div>
+        <div class="shadow-fish" style="animation-duration:13.5s; animation-delay:-6s; top:30%; width:30px;"></div>
+        <div class="shadow-fish" style="animation-duration:10s; animation-delay:-3s; top:44%; width:18px;"></div>
+        <div class="shadow-fish" style="animation-duration:14s; animation-delay:-7s; top:66%; width:24px;"></div>
+        <div class="shadow-fish" style="animation-duration:18.5s; animation-delay:-11s; top:16%; width:20px;"></div>
+        <div class="shadow-fish" style="animation-duration:12.5s; animation-delay:-1s; top:54%; width:28px;"></div>
+
+        <div class="thermal-fish" style="top:40%; animation-duration:9s;"></div>
+        <div class="thermal-fish" style="top:58%; animation-duration:13s; animation-delay:-5s;"></div>
+        <div class="thermal-fish" style="top:26%; animation-duration:16s; animation-delay:-9s;"></div>
+
+        <div class="hole-wrap">
+          <div class="hole">
+            <div class="hole-ripple"></div><div class="hole-ripple r2"></div><div class="hole-ripple r3"></div>
+          </div>
+          <svg class="line-svg" id="lineSvg" viewBox="0 0 6 200" preserveAspectRatio="none"><path class="line-path" id="linePath" d="M3,0 Q9,100 3,200"/></svg>
+          <div class="bobber" id="bobber" style="top:-40%;"></div>
+          <div class="tap-catcher hidden" id="tapCatcher"></div>
+        </div>
+      </div>
+    </div>
+
+    <div class="snowfield" id="snowfield"></div>
+
+    <!-- Hook-set aurora arc (signature interaction) -->
+    <div class="hookset-wrap" id="hooksetWrap">
+      <svg class="hookset-svg" viewBox="0 0 300 130">
+        <defs>
+          <linearGradient id="zoneGrad" x1="0" y1="0" x2="1" y2="0">
+            <stop offset="0%" stop-color="#6EF2B3"/><stop offset="100%" stop-color="#6FB6FF"/>
+          </linearGradient>
+        </defs>
+        <path class="arc-track" d="M20,120 A130,130 0 0,1 280,120"/>
+        <path class="arc-zone" id="arcZone" d="M120,25 A130,130 0 0,1 180,25"/>
+        <circle class="arc-dot" id="arcDot" cx="150" cy="120" r="9" fill="#fff"/>
+      </svg>
+      <div class="hookset-hint">Tap when the light hits the glow!</div>
+      <div class="hookset-timer"><div class="hookset-timer-fill" id="hooksetTimerFill"></div></div>
+    </div>
+
+    <!-- Reeling minigame -->
+    <div class="reel-wrap" id="reelWrap">
+      <div class="reel-panel">
+        <div class="reel-title" id="reelSpeciesLabel">Reeling in…</div>
+        <div class="tension-track" id="tensionTrack">
+          <div class="tension-zone" id="tensionZone"></div>
+          <div class="tension-fill" id="tensionFill"></div>
+        </div>
+        <div class="progress-track"><div class="progress-fill" id="progressFill"></div></div>
+        <button class="reel-btn" id="reelBtn">HOLD TO REEL</button>
+        <div class="reel-caption">Keep the tension in the glowing zone — too much and the line snaps</div>
+      </div>
+    </div>
+
+    <div class="celebrate hidden" id="celebrate">
+      <div class="catch-card" id="catchCard"></div>
+    </div>
+
+    <div class="toast" id="toast"></div>
+  </div>
+
+  <div class="bottom-panel">
+    <div class="cast-row">
+      <div class="depth-pill">
+        <span class="n" id="depthNum">0</span>
+        <span class="l">Fish Caught</span>
+      </div>
+      <button class="cast-btn" id="castBtn">
+        Cast Line
+      </button>
+    </div>
+  </div>
+
+</div>
+
+<!-- ============================= WELCOME MODAL ============================= -->
+<div class="modal-backdrop" id="welcomeModal">
+  <div class="modal">
+    <div class="modal-handle"></div>
+    <div class="welcome-emoji">🎣</div>
+    <div class="modal-title" style="text-align:center;margin-bottom:8px;">Welcome to Frostline Anglers</div>
+    <p style="text-align:center;color:rgba(245,251,255,.85);font-size:14px;line-height:1.6;margin-bottom:16px;">
+      There's no betting here — casting is always free. Time your hook-set, control your reel,
+      and you'll earn Fish Tokens to spend on rod colors, lures, and cabin scenes. Nothing is ever
+      wagered or lost by playing.
+    </p>
+    <button class="cast-btn" style="width:100%;" id="welcomeStart">Let's Fish</button>
+  </div>
+</div>
+
+<!-- ============================= FISH INDEX MODAL ============================= -->
+<div class="modal-backdrop" id="indexModal">
+  <div class="modal">
+    <div class="modal-handle"></div>
+    <div class="modal-head">
+      <div class="modal-title">Fish Index</div>
+      <button class="modal-close" data-close="indexModal">✕</button>
+    </div>
+    <div class="index-grid" id="indexGrid"></div>
+  </div>
+</div>
+
+<!-- ============================= QUESTS MODAL ============================= -->
+<div class="modal-backdrop" id="questModal">
+  <div class="modal">
+    <div class="modal-handle"></div>
+    <div class="modal-head">
+      <div class="modal-title">Daily Quests</div>
+      <button class="modal-close" data-close="questModal">✕</button>
+    </div>
+    <div class="quest-refresh" id="questRefresh"></div>
+    <div id="questList"></div>
+  </div>
+</div>
+
+<!-- ============================= ACHIEVEMENTS MODAL ============================= -->
+<div class="modal-backdrop" id="achModal">
+  <div class="modal">
+    <div class="modal-handle"></div>
+    <div class="modal-head">
+      <div class="modal-title">Achievements</div>
+      <button class="modal-close" data-close="achModal">✕</button>
+    </div>
+    <div class="tabs" id="achTabs">
+      <button class="tab active" data-tab="badges">Badges</button>
+      <button class="tab" data-tab="howto">How To Unlock</button>
+    </div>
+    <div id="achBadges" class="index-grid"></div>
+    <div id="achHowTo" class="hidden"></div>
+  </div>
+</div>
+
+<!-- ============================= SHOP MODAL ============================= -->
+<div class="modal-backdrop" id="shopModal">
+  <div class="modal">
+    <div class="modal-handle"></div>
+    <div class="modal-head">
+      <div class="modal-title">Tackle Shop</div>
+      <button class="modal-close" data-close="shopModal">✕</button>
+    </div>
+    <div class="tabs" id="shopTabs">
+      <button class="tab active" data-cat="rod">Rods</button>
+      <button class="tab" data-cat="line">Line</button>
+      <button class="tab" data-cat="lure">Lures</button>
+      <button class="tab" data-cat="cabin">Cabin Color</button>
+      <button class="tab" data-cat="depth">Depth</button>
+      <button class="tab" data-cat="upgrade">Upgrades</button>
+    </div>
+    <div class="shop-grid" id="shopGrid"></div>
+  </div>
+</div>
+
+<!-- ============================= HELP MODAL ============================= -->
+<div class="modal-backdrop" id="helpModal">
+  <div class="modal">
+    <div class="modal-handle"></div>
+    <div class="modal-head">
+      <div class="modal-title">How to Fish</div>
+      <button class="modal-close" data-close="helpModal">✕</button>
+    </div>
+    <div class="help-section">
+      <h3>1. Cast</h3>
+      <p>Casting is always free. There's no bet, no stake, and nothing to lose — you can cast as many times as you like.</p>
+    </div>
+    <div class="help-section">
+      <h3>2. Set the hook</h3>
+      <p>When a fish bites, a glowing arc appears. Tap anywhere on the ice hole the moment the dot crosses the bright zone. A precise tap sets a cleaner hook.</p>
+    </div>
+    <div class="help-section">
+      <h3>3. Reel it in</h3>
+      <p>Hold the reel button to bring the fish in. Holding builds tension — keep it inside the green zone. Too much tension and the line snaps; too little and the fish swims free before time runs out.</p>
+    </div>
+    <div class="help-section">
+      <h3>4. Earn tokens</h3>
+      <p>Your reward depends on the species and how cleanly you played the hook-set and reel — not on any amount wagered, because nothing ever is. Spend tokens permanently in the Tackle Shop on cosmetics only.</p>
+    </div>
+    <div class="help-section">
+      <h3>Species &amp; unlocks</h3>
+      <p>Common and Rare fish bite from the very first cast. Rare fish start out fairly common but ease off the more you catch — Rare unlocks fully at 10 Fish Caught, Epic at 20, Legendary at 50, and the mythic Ancient Woolly Shark at 60. Common fish stop appearing entirely past 15 Fish Caught. The Woolly Shark is always a flat 5% chance whenever it's in play, regardless of how many you've caught. Certain Rare, Epic, and Legendary fish can also bite as a Gold or Galaxy variant — worth double or triple tokens — the moment their tier unlocks, at the same odds shown below. The Woolly Shark itself has a 0.5% chance of biting as a Rainbow variant, worth 5x.</p>
+      <p style="font-size:12px;color:var(--ice-dim);">Chances below are live, based on your current depth.</p>
+      <div id="speciesList"></div>
+    </div>
+  </div>
+</div>
+
+<!-- ============================= ACCOUNT MODAL ============================= -->
+<div class="modal-backdrop" id="accountModal">
+  <div class="modal">
+    <div class="modal-handle"></div>
+    <div class="modal-head">
+      <div class="modal-title" id="accountTitle">Sign In</div>
+      <button class="modal-close" data-close="accountModal">✕</button>
+    </div>
+
+    <div id="accountLoggedOutView">
+      <p style="font-size:12.5px;color:var(--ice-dim);line-height:1.5;margin:-6px 0 14px;">
+        This just creates a local profile in this browser, so more than one person can keep separate
+        progress on the same device. It isn't a real account and doesn't sync anywhere else.
+      </p>
+      <div class="tabs" id="accountTabs">
+        <button class="tab active" data-mode="login">Log In</button>
+        <button class="tab" data-mode="signup">Sign Up</button>
+      </div>
+      <div id="accountError" class="account-error hidden"></div>
+      <div class="account-field">
+        <label>Username</label>
+        <input type="text" id="accountUsername" autocomplete="username" maxlength="20" placeholder="e.g. IceFisher22">
+      </div>
+      <div class="account-field">
+        <label>Password</label>
+        <input type="password" id="accountPassword" autocomplete="current-password" maxlength="60" placeholder="At least 4 characters">
+      </div>
+      <button class="cast-btn" style="width:100%;" id="accountSubmit">Log In</button>
+    </div>
+
+    <div id="accountLoggedInView" class="hidden">
+      <p style="font-size:13px;color:rgba(245,251,255,.85);margin:-6px 0 4px;">
+        Signed in as <strong id="accountCurrentName" style="color:var(--aurora-a);"></strong> on this browser.
+      </p>
+      <div style="margin-bottom:16px;">
+        <div class="profile-section-label">Your Friend Code</div>
+        <div id="accountFriendCode" style="font-family:var(--font-mono);font-size:22px;font-weight:700;color:var(--gold);letter-spacing:.18em;"></div>
+      </div>
+      <div style="margin-bottom:16px;">
+        <div class="profile-section-label">Profile Picture</div>
+        <div id="profilePicRow" class="profile-pic-row"></div>
+      </div>
+      <div style="margin-bottom:18px;">
+        <div class="profile-section-label">Background Color</div>
+        <div id="profileBgRow" class="profile-bg-row"></div>
+      </div>
+      <button class="danger-btn" id="accountLogoutBtn" style="margin-top:0;">Log Out</button>
+    </div>
+  </div>
+</div>
+
+<!-- ============================= FRIENDS MODAL ============================= -->
+<div class="modal-backdrop" id="friendsModal">
+  <div class="modal">
+    <div class="modal-handle"></div>
+    <div class="modal-head">
+      <div class="modal-title">Friends</div>
+      <button class="modal-close" data-close="friendsModal">✕</button>
+    </div>
+    <p style="font-size:12px;color:var(--ice-dim);line-height:1.5;margin:-6px 0 14px;">
+      Friends and the leaderboard only see profiles that exist on this same browser — there's no
+      server behind this game, so it can't look up anyone on another device.
+    </p>
+    <div class="tabs" id="friendsTabs">
+      <button class="tab active" data-ftab="mine">My Friends</button>
+      <button class="tab" data-ftab="add">Add Friend</button>
+      <button class="tab" data-ftab="leaderboard">Leaderboard</button>
+    </div>
+    <div id="friendsMine"></div>
+    <div id="friendsAdd" class="hidden"></div>
+    <div id="friendsLeaderboard" class="hidden"></div>
+  </div>
+</div>
+
+<!-- ============================= SETTINGS MODAL ============================= -->
+<div class="modal-backdrop" id="settingsModal">
+  <div class="modal">
+    <div class="modal-handle"></div>
+    <div class="modal-head">
+      <div class="modal-title">Settings</div>
+      <button class="modal-close" data-close="settingsModal">✕</button>
+    </div>
+    <div class="settings-row">
+      <div>
+        <div class="settings-label">Sound effects</div>
+        <div class="settings-sub">Original synthesized sounds</div>
+      </div>
+      <button class="switch on" id="soundSwitch"><div class="knob"></div></button>
+    </div>
+    <div class="settings-row">
+      <div>
+        <div class="settings-label">Snowfall</div>
+        <div class="settings-sub">Ambient background effect</div>
+      </div>
+      <button class="switch on" id="snowSwitch"><div class="knob"></div></button>
+    </div>
+    <div id="resetArea">
+      <button class="danger-btn" id="btnResetGame">Reset Game Data</button>
+    </div>
+    <div id="resetConfirm" class="hidden">
+      <p style="font-size:13px;color:rgba(245,251,255,.8);margin-top:12px;">
+        This clears your tokens, catch history, and every unlocked cosmetic. This can't be undone.
+      </p>
+      <div class="confirm-row">
+        <button class="confirm-cancel" id="resetCancel">Cancel</button>
+        <button class="confirm-ok" id="resetOk">Erase Everything</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+/* =========================================================================
+   CONFIGURATION — all balance/tuning values live here for easy editing.
+   There is no wager, stake, or payout-multiplier system anywhere in this
+   file. Tokens are earned via skill performance only.
+   ========================================================================= */
+const CONFIG = {
+  startingTokens: 250,           // small welcome amount so the shop isn't empty on first launch
+  storageKey: 'frostline_anglers_save_v1',
+
+  // Species, grouped by rarity tier. `depthRequired` is the number of
+  // total catches (or purchased depth) needed before a species can appear.
+  // `weight` controls how often it's picked among currently-unlocked fish.
+  // Real ice-fishing species. `depthRequired` is now shared across a whole
+  // rarity tier (see tierTarget() below), not staggered per-fish — how
+  // often each one bites within its tier is still set by `weight`.
+  species: [
+    // ---- Common (6) — depth 1+, phased out entirely past depth 15 ----
+    { id:'minnow',      name:'Frostvein Perch',          rarity:'common', color:'#9FE7F2', accent:'#4C93A6', weight:22, depthRequired:1, rewardMin:10, rewardMax:24, zoneWidth:60, tensionZoneWidth:52 },
+    { id:'shiner',      name:'Glacierwing Bluegill',     rarity:'common', color:'#D8ECEF', accent:'#7FA8AE', weight:22, depthRequired:1, rewardMin:12, rewardMax:26, zoneWidth:60, tensionZoneWidth:52 },
+    { id:'snowfin',     name:'Duskfrost Crappie',        rarity:'common', color:'#C9D8DE', accent:'#5E7A82', weight:20, depthRequired:1, rewardMin:14, rewardMax:28, zoneWidth:58, tensionZoneWidth:50 },
+    { id:'powderperch', name:'Boreal Sunfish',           rarity:'common', color:'#B7D9A8', accent:'#5C8449', weight:20, depthRequired:1, rewardMin:15, rewardMax:30, zoneWidth:58, tensionZoneWidth:50 },
+    { id:'driftgill',   name:'Snowdrift Rock Bass',      rarity:'common', color:'#E3E9EC', accent:'#8FA3AC', weight:18, depthRequired:1, rewardMin:16, rewardMax:32, zoneWidth:56, tensionZoneWidth:48 },
+    { id:'slushfish',   name:'Permafrost Sucker',        rarity:'common', color:'#A9C9D1', accent:'#4F717A', weight:18, depthRequired:1, rewardMin:18, rewardMax:36, zoneWidth:56, tensionZoneWidth:48 },
+
+    // ---- Rare (6) — depth 1+, most common at depth 1-10, gradually eases off ----
+    // Three of these six can also bite as Gold (8%) or Galaxy (6%) variants.
+    { id:'trout',       name:'Aurora Walleye',           rarity:'rare', color:'#6FB6FF', accent:'#2E5FA8', weight:9,  depthRequired:10, rewardMin:45, rewardMax:85,  zoneWidth:46, tensionZoneWidth:42, goldChance:0.08, galaxyChance:0.06 },
+    { id:'floebass',    name:'Icefall Smallmouth Bass',  rarity:'rare', color:'#E0985A', accent:'#9C5A22', weight:8,  depthRequired:10, rewardMin:50, rewardMax:90,  zoneWidth:44, tensionZoneWidth:40 },
+    { id:'meltchar',    name:'Stormglass Largemouth Bass', rarity:'rare', color:'#A98CF0', accent:'#5A3D9C', weight:8,  depthRequired:10, rewardMin:55, rewardMax:95,  zoneWidth:44, tensionZoneWidth:40, goldChance:0.08, galaxyChance:0.06 },
+    { id:'icejaw',      name:'Northlight Brown Trout',   rarity:'rare', color:'#7FA8A0', accent:'#34544D', weight:7,  depthRequired:10, rewardMin:60, rewardMax:100, zoneWidth:42, tensionZoneWidth:38 },
+    { id:'bandedperch', name:'Polaris Rainbow Trout',    rarity:'rare', color:'#8CC0D8', accent:'#3C6A7E', weight:7,  depthRequired:10, rewardMin:65, rewardMax:105, zoneWidth:42, tensionZoneWidth:38 },
+    { id:'snowdart',    name:'Winterlight Whitefish',    rarity:'rare', color:'#E96B6B', accent:'#9C2E2E', weight:6,  depthRequired:10, rewardMin:70, rewardMax:115, zoneWidth:40, tensionZoneWidth:36, goldChance:0.08, galaxyChance:0.06 },
+
+    // ---- Epic (4) — depth 10+, ramping up through depth 40 ----
+    // Three of these four can also bite as Gold (5%) or Galaxy (4%) variants.
+    { id:'salmon',      name:'Emberfrost Pike',          rarity:'epic', color:'#FFD166', accent:'#C98A1E', weight:4,   depthRequired:20, rewardMin:130, rewardMax:220, zoneWidth:34, tensionZoneWidth:30, goldChance:0.05, galaxyChance:0.04 },
+    { id:'grayling',    name:'Hollowfrost Lake Trout',   rarity:'epic', color:'#FF9152', accent:'#B4501C', weight:3.5, depthRequired:20, rewardMin:150, rewardMax:240, zoneWidth:32, tensionZoneWidth:29, goldChance:0.05, galaxyChance:0.04 },
+    { id:'zander',      name:'Rimefall Muskellunge',     rarity:'epic', color:'#FF6B4C', accent:'#A6331C', weight:3,   depthRequired:20, rewardMin:170, rewardMax:260, zoneWidth:30, tensionZoneWidth:27, goldChance:0.05, galaxyChance:0.04 },
+    { id:'depthcod',    name:'Coldspire Burbot',         rarity:'epic', color:'#B7E7E0', accent:'#4C9C8C', weight:2.8, depthRequired:20, rewardMin:190, rewardMax:280, zoneWidth:28, tensionZoneWidth:26 },
+
+    // ---- Legendary (3) — depth 25+, still rare until around depth 50 ----
+    // One of these three can also bite as a Gold (2%) or Galaxy (1%) variant.
+    { id:'pike',        name:'Nordholm Char',            rarity:'legendary', color:'#FF7A3D', accent:'#A6401C', weight:1.4, depthRequired:50, rewardMin:320, rewardMax:480, zoneWidth:24, tensionZoneWidth:23 },
+    { id:'riftchar',    name:'Glasswind Steelhead',      rarity:'legendary', color:'#3D6BFF', accent:'#1C3A9C', weight:1.1, depthRequired:50, rewardMin:360, rewardMax:520, zoneWidth:22, tensionZoneWidth:21 },
+    { id:'glasswing',   name:'Starlit Sturgeon',         rarity:'legendary', color:'#C0F2E8', accent:'#6ED8C4', weight:0.9, depthRequired:50, rewardMin:400, rewardMax:560, zoneWidth:20, tensionZoneWidth:19, goldChance:0.02, galaxyChance:0.01 },
+
+    // ---- Mythic (1) — flat 5% chance whenever unlocked, regardless of depth ----
+    // Can also bite as a Rainbow variant (0.5% chance), worth 5x tokens.
+    { id:'woollyshark', name:'Ancient Woolly Shark',    rarity:'mythic', color:'#B98CF2', accent:'#6EF2B3', weight:0.4, depthRequired:60, rewardMin:700, rewardMax:1300, zoneWidth:16, tensionZoneWidth:16, rainbowChance:0.005 },
+  ],
+
+  // Depth can also be bought directly with tokens. First level costs
+  // depthLevelBasePrice, and price doubles for every level already bought.
+  // Each level purchased adds depthLevelStep to your purchased depth.
+  depthLevelBasePrice: 100,
+  depthLevelStep: 5,
+
+  // Whenever the mythic-tier fish is unlocked, this is its exact chance of
+  // biting on any given cast — held constant regardless of species weights.
+  mythicChance: 0.05,
+
+  waitMin: 1200, waitMax: 3400,        // ms before a bite happens after casting
+  hooksetWindowMs: 2400,               // total reaction time to set the hook
+  hooksetOscSpeed: 1.6,                // radians/sec for the arc dot oscillation
+
+  reelDurationLimitMs: 12000,          // max time allowed to complete a reel
+  reelHoldTensionRate: 34,             // tension gained per second while holding
+  reelDecayRate: 58,                   // tension lost per second while released
+  reelDriftRate: 6,                    // passive tension added per second regardless (fish resistance)
+  reelProgressRate: 46,                // progress gained per second while holding inside/near zone
+  reelProgressDecay: 3,                // progress lost per second while not holding
+
+  celebrateBigThreshold: 0.6,          // performance score thresholds for celebration tiers
+  celebrateEpicThreshold: 0.85,
+
+  maxRecentHistory: 10,
+
+  shop: {
+    rod: [
+      { id:'rod_default', name:'Birchwood', price:0, color:'#C7A27C' },
+      { id:'rod_ice', name:'Glacier Blue', price:450, color:'#7FD8E8' },
+      { id:'rod_ember', name:'Ember Orange', price:450, color:'#FF9152' },
+      { id:'rod_aurora', name:'Aurora Violet', price:975, color:'#B98CF2' },
+      { id:'rod_gold', name:'Polar Gold', price:1800, color:'#FFD166' },
+      { id:'rod_obsidian', name:'Obsidian', price:2700, color:'#2A2E38' },
+    ],
+    // `boost` = % stronger than Classic White — reduces how fast tension
+    // builds while reeling, making the reel minigame more forgiving.
+    line: [
+      { id:'line_default', name:'Classic White', price:0, color:'#F5FBFF', boost:0 },
+      { id:'line_cyan', name:'Ice Cyan', price:250, color:'#8FE3EF', boost:5 },
+      { id:'line_green', name:'Aurora Green', price:450, color:'#6EF2B3', boost:10 },
+      { id:'line_purple', name:'Twilight Purple', price:650, color:'#B98CF2', boost:15 },
+      { id:'line_red', name:'Crimson Titan', price:1000, color:'#FF4D4D', boost:20 },
+      { id:'line_orange', name:'Molten Blaze', price:1500, color:'#FF7A1A', boost:35 },
+    ],
+    // `boost` = % better chance of the bite being a rarer (non-common) fish.
+    // `icon` is small bait-on-a-hook artwork shown in the shop and on the line when cast.
+    lure: [
+      { id:'lure_default', name:'Round Bobber', price:0, color:'#FF9152', boost:0,
+        icon:'<svg viewBox="0 0 32 32"><circle cx="16" cy="13" r="9" fill="#FF5A4C"/><path d="M7 13a9 9 0 0 0 18 0z" fill="#fff"/><line x1="16" y1="22" x2="16" y2="26" stroke="#3A2A1E" stroke-width="1.6"/><path d="M16 26q3 1 1.5 4.5" fill="none" stroke="#3A2A1E" stroke-width="1.6"/></svg>' },
+      { id:'lure_star', name:'Star Lure', price:250, color:'#FFD166', boost:5,
+        icon:'<svg viewBox="0 0 32 32"><path d="M16 3l3 7 7 1-5 5 1 7-6-4-6 4 1-7-5-5 7-1z" fill="#FFD166" stroke="#C98A1E" stroke-width="1.1"/><line x1="16" y1="23" x2="16" y2="27" stroke="#3A2A1E" stroke-width="1.4"/><path d="M16 27q3 1 1.5 4" fill="none" stroke="#3A2A1E" stroke-width="1.4"/></svg>' },
+      { id:'lure_crystal', name:'Ice Crystal', price:550, color:'#8FE3EF', boost:10,
+        icon:'<svg viewBox="0 0 32 32"><path d="M16 4l6.5 8-6.5 17-6.5-17z" fill="#8FE3EF" stroke="#4C93A6" stroke-width="1.1"/><line x1="16" y1="4" x2="16" y2="1" stroke="#3A2A1E" stroke-width="1.2"/><path d="M16 29q3 1 1.5 3" fill="none" stroke="#3A2A1E" stroke-width="1.3"/></svg>' },
+      { id:'lure_ember', name:'Ember Core', price:750, color:'#FF6B4C', boost:15,
+        icon:'<svg viewBox="0 0 32 32"><path d="M9 7c6 0 4 6 10 6s4 8-2 8-4-6-10-6-4-8 2-8z" fill="#FF6B4C" stroke="#B4321C" stroke-width="1.2"/><path d="M17 21q3 3 1 6" fill="none" stroke="#3A2A1E" stroke-width="1.4"/></svg>' },
+      { id:'lure_aurora', name:'Aurora Orb', price:1000, color:'#B98CF2', boost:20,
+        icon:'<svg viewBox="0 0 32 32"><ellipse cx="16" cy="14" rx="9.5" ry="4.6" fill="#B98CF2"/><path d="M6.5 14L1 10v8z" fill="#6EF2B3"/><circle cx="22.5" cy="12.4" r="1.05" fill="#06131F"/><path d="M16 18.6q2 4 0 8" fill="none" stroke="#3A2A1E" stroke-width="1.3"/></svg>' },
+      { id:'lure_frostfang', name:'Frostfang Lure', price:2500, color:'#EAF7FB', boost:35,
+        icon:'<svg viewBox="0 0 32 32"><ellipse cx="16" cy="14" rx="9.5" ry="4.6" fill="#EAF7FB"/><path d="M6.5 14L1 10v8z" fill="#BEE7F0"/><circle cx="22.5" cy="12.4" r="1.05" fill="#06131F"/><path d="M20 10.5Q24 9 23 13.5" fill="none" stroke="#fff" stroke-width="1.1"/><path d="M16 18.6q2 4 0 8" fill="none" stroke="#3A2A1E" stroke-width="1.3"/></svg>' },
+    ],
+    cabin: [
+      { id:'cabin_dusk', name:'Blue Dusk', price:0, color:'#123350' },
+      { id:'cabin_midnight', name:'Midnight Aurora', price:400, color:'#1B2A4A' },
+      { id:'cabin_blizzard', name:'Blizzard', price:400, color:'#5C7A8C' },
+      { id:'cabin_ember', name:'Golden Hour', price:800, color:'#8A4B2E' },
+    ],
+    upgrade: [
+      { id:'upgrade_radar', name:'Fish Radar', price:5000, desc:'Reveals warm, thermal shapes of fish moving under the ice at all times.' },
+    ],
+  },
+};
+
+// How common each rarity tier is at a given depth level. Each tier is a
+// list of [depthLevel, targetWeight] points; the value in between two
+// points is linearly interpolated, and it holds flat before the first
+// point and after the last one. Mythic isn't listed here — it uses its
+// own flat CONFIG.mythicChance instead (see pickSpecies below).
+const TIER_CURVES = {
+  common:    [[1,65],[10,65],[15,0],[999,0]],
+  rare:      [[10,35],[60,20],[999,20]],
+  epic:      [[20,2],[60,40],[999,40]],
+  legendary: [[50,1],[100,10],[999,10]],
+};
+function tierTarget(tier, level){
+  const pts = TIER_CURVES[tier];
+  if(!pts) return 0;
+  if(level <= pts[0][0]) return pts[0][1];
+  for(let i=0;i<pts.length-1;i++){
+    const [x1,y1] = pts[i], [x2,y2] = pts[i+1];
+    if(level >= x1 && level <= x2){
+      if(x2 === x1) return y2;
+      return y1 + (y2-y1) * (level-x1)/(x2-x1);
+    }
+  }
+  return pts[pts.length-1][1];
+}
+// Total base weight per tier, used to split each tier's target share
+// between its individual species while keeping their relative odds.
+const TIER_BASE_SUM = {};
+['common','rare','epic','legendary'].forEach(t=>{
+  TIER_BASE_SUM[t] = CONFIG.species.filter(s=>s.rarity===t).reduce((sum,f)=>sum+f.weight,0) || 1;
+});
+
+// Five fish (one per rarity tier) offered as profile pictures, and a small
+// palette of background colors to show behind whichever one you pick.
+// Declared here, before state loads, since defaultState() below needs them.
+const PROFILE_PIC_IDS = ['minnow', 'trout', 'salmon', 'pike', 'woollyshark'];
+const PROFILE_BG_COLORS = ['#123350', '#1B2A4A', '#5C7A8C', '#8A4B2E', '#3D2A78', '#2E8F63'];
+
+/* =========================================================================
+   STATE + PERSISTENCE
+   ========================================================================= */
+// The active save slot — the default guest slot unless a local profile is
+// signed in, in which case this points at that profile's own save key.
+let activeStorageKey = CONFIG.storageKey;
+let state = loadState();
+
+function defaultState(){
+  return {
+    tokens: CONFIG.startingTokens,
+    totalCatches: 0,
+    purchasedDepth: 0,
+    depthLevelsBought: 0,
+    catchCounts: {},            // { speciesId: number of times caught } — powers the Fish Index
+    history: [],                 // recent catches: {id, name, reward, ts}
+    owned: {                     // cosmetic ids always include the free default
+      rod:['rod_default'], line:['line_default'], lure:['lure_default'], cabin:['cabin_dusk'],
+      upgrade: [],                // one-time upgrades, e.g. the Fish Radar
+    },
+    equipped: { rod:'rod_default', line:'line_default', lure:'lure_default', cabin:'cabin_dusk' },
+    soundOn: true,
+    snowOn: true,
+    seenWelcome: false,
+    quests: null,                 // { generatedAt, list:[...] } — refreshed every 24h
+    newlyCaught: {},              // { speciesId: true } — cleared once you open the Fish Index
+    achievements: {},              // { achievementId: true } — unlocked achievements
+    stats: { perfectCatches: 0, questsCompleted: 0, santaGifts: 0 }, // counters achievements check against
+    profilePic: 0,                 // index into PROFILE_PIC_IDS
+    profileBg: PROFILE_BG_COLORS[0],
+    friends: [],                   // friend codes this profile has added
+  };
+}
+
+function loadState(){
+  try{
+    const raw = localStorage.getItem(activeStorageKey);
+    if(!raw) return defaultState();
+    const parsed = JSON.parse(raw);
+    return Object.assign(defaultState(), parsed);
+  }catch(e){
+    console.warn('Save data unreadable, starting fresh.', e);
+    return defaultState();
+  }
+}
+function saveState(){
+  try{ localStorage.setItem(activeStorageKey, JSON.stringify(state)); }
+  catch(e){ console.warn('Could not save game data.', e); }
+}
+
+/* =========================================================================
+   LOCAL ACCOUNTS
+   Lightweight, browser-only profile switching — NOT a real account system.
+   Nothing here leaves this browser, and password storage is a simple local
+   hash, not real security. It just lets more than one person keep separate
+   progress on the same device/browser.
+   ========================================================================= */
+const ACCOUNTS_KEY = 'frostline_local_accounts_v1';
+const ACTIVE_PROFILE_KEY = 'frostline_active_profile_v1';
+let currentProfileUser = null; // display name of the signed-in profile, or null for guest
+
+function simpleHash(str){
+  let h = 5381;
+  for(let i=0;i<str.length;i++){ h = ((h*33) ^ str.charCodeAt(i)) >>> 0; }
+  return h.toString(36);
+}
+function loadAccounts(){
+  try{ return JSON.parse(localStorage.getItem(ACCOUNTS_KEY)) || {}; }
+  catch(e){ return {}; }
+}
+function saveAccounts(accounts){
+  try{ localStorage.setItem(ACCOUNTS_KEY, JSON.stringify(accounts)); }
+  catch(e){ console.warn('Could not save account list.', e); }
+}
+function profileStorageKey(username){
+  return `${CONFIG.storageKey}::user::${username.toLowerCase()}`;
+}
+
+// A short, unique-per-browser code others can use to add this profile as
+// a friend. 4 characters, avoiding easily-confused letters/numbers.
+const FRIEND_CODE_CHARS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+function generateFriendCode(existingAccounts){
+  let code;
+  do{
+    code = Array.from({length:4}, () => FRIEND_CODE_CHARS[Math.floor(rand()*FRIEND_CODE_CHARS.length)]).join('');
+  } while(Object.values(existingAccounts).some(a => a.friendCode === code));
+  return code;
+}
+// Reads another local profile's save data directly, without switching into
+// it — used for the friends list and leaderboard.
+function peekProfileState(username){
+  try{
+    const raw = localStorage.getItem(profileStorageKey(username));
+    if(!raw) return null;
+    return JSON.parse(raw);
+  }catch(e){ return null; }
+}
+
+function signUp(username, password){
+  const accounts = loadAccounts();
+  const key = username.toLowerCase();
+  if(accounts[key]) return { ok:false, error:'That username is already taken on this browser.' };
+  accounts[key] = { display:username, passwordHash: simpleHash(password), friendCode: generateFriendCode(accounts) };
+  saveAccounts(accounts);
+  switchToProfile(username);
+  return { ok:true };
+}
+function logIn(username, password){
+  const accounts = loadAccounts();
+  const key = username.toLowerCase();
+  const acc = accounts[key];
+  if(!acc || acc.passwordHash !== simpleHash(password)){
+    return { ok:false, error:'Incorrect username or password.' };
+  }
+  switchToProfile(acc.display);
+  return { ok:true };
+}
+function logOut(){
+  currentProfileUser = null;
+  localStorage.removeItem(ACTIVE_PROFILE_KEY);
+  activeStorageKey = CONFIG.storageKey;
+  state = loadState();
+  onProfileSwitched();
+}
+function switchToProfile(username){
+  currentProfileUser = username;
+  localStorage.setItem(ACTIVE_PROFILE_KEY, username);
+  activeStorageKey = profileStorageKey(username);
+  state = loadState();
+  saveState(); // make sure a brand-new profile's slot exists right away
+  onProfileSwitched();
+}
+// Refreshes every bit of on-screen state after switching save slots.
+function onProfileSwitched(){
+  clearTimers();
+  if(game.hooksetRAF) cancelAnimationFrame(game.hooksetRAF);
+  if(game.reelRAF) cancelAnimationFrame(game.reelRAF);
+  game.phase = 'idle';
+  document.getElementById('hooksetWrap').classList.remove('active');
+  document.getElementById('tapCatcher').classList.add('hidden');
+  document.getElementById('reelWrap').classList.remove('active');
+  document.getElementById('celebrate').classList.add('hidden');
+  retractLine();
+  document.getElementById('castBtn').disabled = false;
+
+  renderBalance();
+  renderDepth();
+  applyCosmetics();
+  applyThermalRadar();
+  document.getElementById('soundSwitch').classList.toggle('on', state.soundOn);
+  document.getElementById('snowSwitch').classList.toggle('on', state.snowOn);
+  document.getElementById('trophyBadge').classList.toggle('hidden', !(state.catchCounts['woollyshark'] > 0));
+  renderAccountButton();
+}
+function renderAccountButton(){
+  const btn = document.getElementById('btnAccount');
+  if(currentProfileUser){
+    btn.textContent = currentProfileUser;
+    btn.classList.add('logged-in');
+  }else{
+    btn.textContent = 'Sign In';
+    btn.classList.remove('logged-in');
+  }
+}
+
+/* =========================================================================
+   SECURE-ISH RANDOMNESS
+   Uses crypto.getRandomValues when available, falls back to Math.random.
+   ========================================================================= */
+function rand(){
+  if(window.crypto && window.crypto.getRandomValues){
+    const buf = new Uint32Array(1);
+    window.crypto.getRandomValues(buf);
+    return buf[0] / 4294967296;
+  }
+  return Math.random();
+}
+function randRange(min,max){ return min + rand()*(max-min); }
+function randInt(min,max){ return Math.floor(randRange(min, max+1)); }
+
+/* =========================================================================
+   SOUND — tiny WebAudio-synthesized effects, fully original, no assets.
+   ========================================================================= */
+let actx = null;
+function audioCtx(){
+  if(!state.soundOn) return null;
+  if(!actx){ try{ actx = new (window.AudioContext||window.webkitAudioContext)(); }catch(e){ return null; } }
+  return actx;
+}
+function beep(freq, dur, type='sine', gainPeak=0.18, delay=0){
+  const ctx = audioCtx(); if(!ctx) return;
+  const t0 = ctx.currentTime + delay;
+  const osc = ctx.createOscillator(); const gain = ctx.createGain();
+  osc.type = type; osc.frequency.setValueAtTime(freq, t0);
+  gain.gain.setValueAtTime(0, t0);
+  gain.gain.linearRampToValueAtTime(gainPeak, t0+0.02);
+  gain.gain.exponentialRampToValueAtTime(0.0001, t0+dur);
+  osc.connect(gain); gain.connect(ctx.destination);
+  osc.start(t0); osc.stop(t0+dur+0.02);
+}
+const sfx = {
+  cast(){ beep(520,0.12,'sine',0.12); beep(300,0.18,'sine',0.08,0.06); },
+  bite(){ beep(700,0.09,'triangle',0.15); },
+  hookGood(){ beep(880,0.1,'sine',0.18); beep(1180,0.12,'sine',0.14,0.07); },
+  hookMiss(){ beep(180,0.22,'sawtooth',0.12); },
+  reelTick(){ beep(400,0.04,'square',0.03); },
+  snap(){ beep(120,0.3,'sawtooth',0.16); },
+  catchSmall(){ beep(660,0.1,'sine',0.15); beep(880,0.14,'sine',0.15,0.08); },
+  catchBig(){ beep(660,0.1,'sine',0.15); beep(880,0.12,'sine',0.15,0.08); beep(1100,0.18,'sine',0.16,0.16); },
+  catchEpic(){ [660,880,1100,1320].forEach((f,i)=>beep(f,0.16,'sine',0.16,i*0.09)); },
+  buy(){ beep(500,0.06,'square',0.1); beep(760,0.08,'square',0.1,0.05); },
+  gift(){ beep(880,0.12,'sine',0.16); beep(1200,0.14,'sine',0.16,0.08); },
+  quest(){ beep(700,0.08,'sine',0.14); beep(950,0.1,'sine',0.14,0.06); beep(1200,0.12,'sine',0.14,0.12); },
+};
+
+/* =========================================================================
+   AMBIENT SCENE SETUP (trees, snow) — decorative only
+   ========================================================================= */
+function buildTreeline(){
+  const el = document.getElementById('treeline');
+  const n = 9;
+  for(let i=0;i<n;i++){
+    const t = document.createElement('div');
+    t.className = 'tree' + (i%3===0 ? ' tall':'');
+    el.appendChild(t);
+  }
+}
+function buildSnow(){
+  const field = document.getElementById('snowfield');
+  field.innerHTML='';
+  if(!state.snowOn) return;
+  const count = window.innerWidth < 500 ? 22 : 38;
+  for(let i=0;i<count;i++){
+    const f = document.createElement('div');
+    f.className = 'flake';
+    f.textContent = rand() > 0.5 ? '❄' : '·';
+    f.style.left = (rand()*100)+'%';
+    f.style.fontSize = (6+rand()*12)+'px';
+    f.style.setProperty('--drift', (rand()*60-30)+'px');
+    const dur = 8+rand()*10;
+    f.style.animationDuration = dur+'s';
+    f.style.animationDelay = (-rand()*dur)+'s';
+    field.appendChild(f);
+  }
+}
+
+/* =========================================================================
+   FISH SVG RENDERING — simple original stylized shapes per species
+   ========================================================================= */
+function fishSVG(sp, size=120, variant='normal'){
+  if(sp.id === 'woollyshark') return woollySharkSVG(size, variant);
+
+  const shadeId = `fishShade_${sp.id}_${variant}`;
+  let bodyFill = sp.color;
+  let extraDefs = '';
+  let overlay = '';
+
+  if(variant === 'gold'){
+    const gid = `goldFill_${sp.id}`;
+    bodyFill = `url(#${gid})`;
+    extraDefs = `<linearGradient id="${gid}" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#FFF6D8"/><stop offset="55%" stop-color="#FFD166"/><stop offset="100%" stop-color="#B4841E"/>
+    </linearGradient>`;
+  } else if(variant === 'galaxy'){
+    const gid = `galaxyFill_${sp.id}`;
+    bodyFill = `url(#${gid})`;
+    extraDefs = `<radialGradient id="${gid}" cx="35%" cy="35%" r="75%">
+      <stop offset="0%" stop-color="#8C6FE0"/><stop offset="55%" stop-color="#3D2A78"/><stop offset="100%" stop-color="#170F33"/>
+    </radialGradient>`;
+    overlay = `<circle cx="48" cy="30" r="1.1" fill="#fff" opacity=".9"/><circle cx="72" cy="46" r="0.8" fill="#fff" opacity=".7"/><circle cx="86" cy="30" r="1" fill="#fff" opacity=".8"/><circle cx="58" cy="53" r="0.7" fill="#fff" opacity=".6"/>`;
+  } else if(variant === 'rainbow'){
+    const gid = `rainbowFill_${sp.id}`;
+    bodyFill = `url(#${gid})`;
+    extraDefs = `<linearGradient id="${gid}" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0%" stop-color="#FF5A5A"/><stop offset="20%" stop-color="#FFB25A"/><stop offset="40%" stop-color="#FFE85A"/>
+      <stop offset="60%" stop-color="#6EF2B3"/><stop offset="80%" stop-color="#6FB6FF"/><stop offset="100%" stop-color="#B98CF2"/>
+    </linearGradient>`;
+  }
+
+  return `<svg viewBox="0 0 140 80" width="${size}" height="${size*0.58}">
+    <ellipse cx="65" cy="40" rx="46" ry="20" fill="${bodyFill}"/>
+    <ellipse cx="65" cy="40" rx="46" ry="20" fill="url(#${shadeId})" opacity="0.5"/>
+    <path d="M18 40 L-2 24 L-2 56 Z" fill="${sp.accent}"/>
+    <path d="M55 22 Q65 6 80 20 Q68 24 55 22Z" fill="${sp.accent}" opacity="0.9"/>
+    <circle cx="100" cy="34" r="4" fill="#06131F"/>
+    <circle cx="101" cy="33" r="1.3" fill="#fff"/>
+    <path d="M40 46 Q65 54 92 46" stroke="${sp.accent}" stroke-width="2" fill="none" opacity="0.6"/>
+    ${overlay}
+    <defs>
+      ${extraDefs}
+      <linearGradient id="${shadeId}" x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0%" stop-color="#fff" stop-opacity="0.5"/>
+        <stop offset="100%" stop-color="#000" stop-opacity="0.25"/>
+      </linearGradient>
+    </defs>
+  </svg>`;
+}
+
+// The mythic Ancient Woolly Shark gets its own bespoke art: a frozen,
+// ice-pale shark shape with two curved mammoth-style tusks up front.
+// Its rainbow variant swaps the body gradient for a full-spectrum one.
+function woollySharkSVG(size=120, variant='normal'){
+  const gid = `woollyBody_${variant}`;
+  const bodyDef = variant === 'rainbow'
+    ? `<linearGradient id="${gid}" x1="0" y1="0" x2="1" y2="0">
+        <stop offset="0%" stop-color="#FF5A5A"/><stop offset="20%" stop-color="#FFB25A"/><stop offset="40%" stop-color="#FFE85A"/>
+        <stop offset="60%" stop-color="#6EF2B3"/><stop offset="80%" stop-color="#6FB6FF"/><stop offset="100%" stop-color="#B98CF2"/>
+      </linearGradient>`
+    : `<linearGradient id="${gid}" x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0%" stop-color="#F2FBFD"/><stop offset="55%" stop-color="#BEE7F0"/><stop offset="100%" stop-color="#7FB9CC"/>
+      </linearGradient>`;
+  return `<svg viewBox="0 0 170 100" width="${size}" height="${size*0.6}">
+    <defs>${bodyDef}</defs>
+    <path d="M6 50 L34 30 L30 50 L34 70 Z" fill="#9CCEDD"/>
+    <path d="M28 50 Q40 14 95 14 Q140 16 158 46 Q140 40 128 44 Q136 50 150 52 Q132 64 95 66 Q40 66 28 50 Z" fill="url(#${gid})"/>
+    <path d="M85 14 Q92 -8 106 12 Q96 18 85 14Z" fill="#DCEFF5"/>
+    <path d="M45 26 q4 -4 8 0 M60 22 q4 -4 8 0 M75 20 q4 -4 8 0" stroke="#EAF8FB" stroke-width="2.4" fill="none" stroke-linecap="round" opacity="0.85"/>
+    <circle cx="132" cy="38" r="4.6" fill="#06131F"/>
+    <circle cx="133.6" cy="36.4" r="1.5" fill="#fff"/>
+    <path d="M150 48 Q168 46 166 62 Q160 58 152 56Z" fill="#F5EFD9"/>
+    <path d="M150 54 Q170 56 164 72 Q158 64 150 60Z" fill="#EDE4C4"/>
+    <path d="M112 26 L108 50 M120 24 L116 50" stroke="#6C9DAE" stroke-width="2" opacity="0.6"/>
+  </svg>`;
+}
+
+// Small helper shared by the catch card, help list, and Fish Index —
+// keeps the rarity badge markup (including the mythic crown) in one place.
+function rarityTagHTML(sp){
+  const crown = sp.rarity === 'mythic' ? '\ud83d\udc51 ' : '';
+  return `<span class="rarity-tag ${sp.rarity}">${crown}${sp.rarity}</span>`;
+}
+
+/* =========================================================================
+   GAME STATE MACHINE
+   idle -> casting -> waiting -> biting -> (missed -> idle) | reeling -> (escaped -> idle) | caught -> idle
+   ========================================================================= */
+let game = { phase:'idle', currentSpecies:null, timers:[], hooksetStart:0, hooksetRAF:null, reelRAF:null };
+
+function clearTimers(){ game.timers.forEach(t=>clearTimeout(t)); game.timers=[]; }
+function setPhase(p){ game.phase = p; }
+
+// Your "depth level" is just the higher of how many fish you've caught
+// or how much depth you've bought — a single, literal number (matches
+// what's shown on the bottom-left pill).
+function currentDepthLevel(){
+  return Math.max(1, Math.floor(Math.max(state.totalCatches, state.purchasedDepth)));
+}
+
+function unlockedSpecies(level){
+  const pool = CONFIG.species.filter(s => level >= s.depthRequired);
+  return pool.length ? pool : [CONFIG.species[0]];
+}
+
+/* ---- Buying depth directly with tokens ----
+   Level 1 costs depthLevelBasePrice; each further level doubles the price.
+   Every level bought adds depthLevelStep to your purchased depth. */
+function nextDepthLevelPrice(){
+  return CONFIG.depthLevelBasePrice * Math.pow(2, state.depthLevelsBought);
+}
+function buyDepthLevel(){
+  const price = nextDepthLevelPrice();
+  if(state.tokens < price) return false;
+  state.tokens -= price;
+  state.depthLevelsBought += 1;
+  state.purchasedDepth += CONFIG.depthLevelStep;
+  saveState();
+  sfx.buy();
+  renderBalance();
+  checkAchievements();
+  return true;
+}
+// Every non-mythic species' odds scale with the current depth level via
+// TIER_CURVES above: each tier has a target share of the catch pool at a
+// given depth, split among that tier's fish using their relative weights.
+// The equipped lure's `boost` % additionally favors any non-common tier.
+function speciesEffectiveWeight(sp, level){
+  const target = tierTarget(sp.rarity, level);
+  const base = TIER_BASE_SUM[sp.rarity] || 1;
+  let weight = Math.max(0.0001, target * (sp.weight / base));
+  if(sp.rarity !== 'common'){
+    const lure = CONFIG.shop.lure.find(l => l.id === state.equipped.lure);
+    const boost = (lure && lure.boost) || 0;
+    weight *= (1 + boost/100);
+  }
+  return weight;
+}
+
+function pickSpecies(){
+  const level = currentDepthLevel();
+  const pool = unlockedSpecies(level);
+
+  // Mythic fish get a hard-capped chance, independent of the tier curves,
+  // so it stays exactly as rare as configured regardless of depth.
+  const mythicOptions = pool.filter(f => f.rarity === 'mythic');
+  if(mythicOptions.length && rand() < CONFIG.mythicChance){
+    return mythicOptions[Math.floor(rand()*mythicOptions.length)];
+  }
+
+  const rest = pool.filter(f => f.rarity !== 'mythic');
+  const usePool = rest.length ? rest : pool;
+  const weights = usePool.map(f => speciesEffectiveWeight(f, level));
+  const total = weights.reduce((a,b)=>a+b, 0);
+  let r = rand()*total;
+  for(let i=0;i<usePool.length;i++){
+    if(r < weights[i]) return usePool[i];
+    r -= weights[i];
+  }
+  return usePool[0];
+}
+
+// Rolls whether a catch of this species comes back as a special-skin
+// variant. Only species with the matching *Chance field are eligible —
+// see the species list above for which ones those are. Checked in order
+// of rarity (rainbow > gold > galaxy) so a catch only ever gets one skin.
+function rollVariant(sp){
+  if(sp.rainbowChance && rand() < sp.rainbowChance) return 'rainbow';
+  if(sp.goldChance && rand() < sp.goldChance) return 'gold';
+  if(sp.galaxyChance && rand() < sp.galaxyChance) return 'galaxy';
+  return 'normal';
+}
+const VARIANT_REWARD_MULT = { normal:1, gold:2, galaxy:3, rainbow:5 };
+
+// The fixed set of species eligible for Gold/Galaxy skins (3 rare + 3 epic
+// + 1 legendary), used to build the extra Fish Index entries for them.
+const SPECIAL_VARIANT_IDS = ['trout','meltchar','snowdart','salmon','grayling','zander','glasswing'];
+
+// Every row the Fish Index should show: all 20 base species, plus a Gold
+// and a Galaxy entry for each special-eligible fish, plus one Rainbow
+// entry for the mythic.
+function buildIndexEntries(){
+  const entries = CONFIG.species.map(sp => ({ sp, variant:'normal', key: sp.id }));
+  SPECIAL_VARIANT_IDS.forEach(id=>{
+    const sp = CONFIG.species.find(s=>s.id===id);
+    entries.push({ sp, variant:'gold', key: `${id}_gold` });
+  });
+  SPECIAL_VARIANT_IDS.forEach(id=>{
+    const sp = CONFIG.species.find(s=>s.id===id);
+    entries.push({ sp, variant:'galaxy', key: `${id}_galaxy` });
+  });
+  const mythic = CONFIG.species.find(s=>s.rarity==='mythic');
+  entries.push({ sp:mythic, variant:'rainbow', key: `${mythic.id}_rainbow` });
+  return entries;
+}
+
+/* =========================================================================
+   ACHIEVEMENTS — 23 badges across 5 rarity tiers (no Gold/Galaxy/Rainbow
+   skins here, just Common/Rare/Epic/Legendary/Mythic like the fish).
+   Harder to earn the higher the rarity. Checked after catches, quest
+   completions, shop actions, Santa gifts, and at boot.
+   ========================================================================= */
+const ACHIEVEMENTS = [
+  // ---- Common (5) ----
+  { id:'first_cast', rarity:'common', name:'First Cast', desc:'Catch your very first fish.',
+    check:s => s.totalCatches >= 1 },
+  { id:'ten_catches', rarity:'common', name:'Getting the Hang of It', desc:'Catch 10 fish in total.',
+    check:s => s.totalCatches >= 10 },
+  { id:'first_purchase', rarity:'common', name:'Tackle Box Starter', desc:'Buy your first item from the shop.',
+    check:s => Object.values(s.owned).some(arr => arr.length > 1) },
+  { id:'rare_unlocked', rarity:'common', name:'Depth Diver', desc:'Reach 10 Fish Caught to unlock Rare fish.',
+    check:s => currentDepthLevel() >= 10 },
+  { id:'new_lure', rarity:'common', name:'Bait and Switch', desc:'Equip any lure other than the Round Bobber.',
+    check:s => s.equipped.lure !== 'lure_default' },
+
+  // ---- Rare (5) ----
+  { id:'first_rare', rarity:'rare', name:'Rare Find', desc:'Catch your first Rare fish.',
+    check:s => CONFIG.species.some(sp => sp.rarity==='rare' && (s.catchCounts[sp.id]||0) > 0) },
+  { id:'three_rods', rarity:'rare', name:'Well-Stocked', desc:'Own 3 different rods.',
+    check:s => s.owned.rod.length >= 3 },
+  { id:'perfect_catch', rarity:'rare', name:'Reeling Expert', desc:'Land a Perfect Catch with a top skill score.',
+    check:s => (s.stats.perfectCatches||0) >= 1 },
+  { id:'five_quests', rarity:'rare', name:'Quest Runner', desc:'Complete 5 quests.',
+    check:s => (s.stats.questsCompleted||0) >= 5 },
+  { id:'fifty_catches', rarity:'rare', name:'Half-Century', desc:'Catch 50 fish in total.',
+    check:s => s.totalCatches >= 50 },
+
+  // ---- Epic (6) ----
+  { id:'first_epic', rarity:'epic', name:'Epic Angler', desc:'Catch your first Epic fish.',
+    check:s => CONFIG.species.some(sp => sp.rarity==='epic' && (s.catchCounts[sp.id]||0) > 0) },
+  { id:'first_gold', rarity:'epic', name:'Gold Rush', desc:'Catch your first Gold variant fish.',
+    check:s => Object.keys(s.catchCounts).some(k => k.endsWith('_gold') && s.catchCounts[k] > 0) },
+  { id:'hundred_catches', rarity:'epic', name:'Century Club', desc:'Catch 100 fish in total.',
+    check:s => s.totalCatches >= 100 },
+  { id:'all_rods', rarity:'epic', name:'Fully Stocked', desc:'Own every rod in the shop.',
+    check:s => s.owned.rod.length >= CONFIG.shop.rod.length },
+  { id:'legendary_unlocked', rarity:'epic', name:'Depth Explorer', desc:'Reach 50 Fish Caught to unlock Legendary fish.',
+    check:s => currentDepthLevel() >= 50 },
+  { id:'santa_gift', rarity:'epic', name:"Santa's Friend", desc:'Receive a gift from Santa.',
+    check:s => (s.stats.santaGifts||0) >= 1 },
+
+  // ---- Legendary (4) ----
+  { id:'first_legendary', rarity:'legendary', name:'Legendary Catch', desc:'Catch your first Legendary fish.',
+    check:s => CONFIG.species.some(sp => sp.rarity==='legendary' && (s.catchCounts[sp.id]||0) > 0) },
+  { id:'first_galaxy', rarity:'legendary', name:'Galaxy Brain', desc:'Catch your first Galaxy variant fish.',
+    check:s => Object.keys(s.catchCounts).some(k => k.endsWith('_galaxy') && s.catchCounts[k] > 0) },
+  { id:'all_common', rarity:'legendary', name:'Common Collector', desc:'Catch every Common species at least once.',
+    check:s => CONFIG.species.filter(sp=>sp.rarity==='common').every(sp => (s.catchCounts[sp.id]||0) > 0) },
+  { id:'all_rare', rarity:'legendary', name:'Rare Collector', desc:'Catch every Rare species at least once.',
+    check:s => CONFIG.species.filter(sp=>sp.rarity==='rare').every(sp => (s.catchCounts[sp.id]||0) > 0) },
+
+  // ---- Mythic (3) — the hardest in the game ----
+  { id:'mythic_catch', rarity:'mythic', name:'Ancient Encounter', desc:'Catch the Ancient Woolly Shark.',
+    check:s => (s.catchCounts['woollyshark']||0) > 0 },
+  { id:'full_collection', rarity:'mythic', name:'Complete Collection', desc:'Catch every fish in the game.',
+    check:s => CONFIG.species.every(sp => (s.catchCounts[sp.id]||0) > 0) },
+  { id:'grand_master', rarity:'mythic', name:'Grand Master', desc:'Complete every Legendary achievement.',
+    check:s => ['first_legendary','first_galaxy','all_common','all_rare'].every(id => s.achievements[id]) },
+];
+
+// Simple medal-and-ribbon art, colored by rarity, greyed out when locked.
+function achievementSVG(ach, size=64, locked=false){
+  const palette = {
+    common:   { main:'#6EF2B3', dark:'#2E8F63' },
+    rare:     { main:'#6FB6FF', dark:'#2E5FA8' },
+    epic:     { main:'#B98CF2', dark:'#5A3D9C' },
+    legendary:{ main:'#FF9152', dark:'#B4501C' },
+    mythic:   { main:'#FFE066', dark:'#B4841E' },
+  };
+  const c = palette[ach.rarity] || palette.common;
+  const fill = locked ? '#3A4652' : c.main;
+  const dark = locked ? '#28303A' : c.dark;
+  const check = locked ? '#5A6672' : '#06131F';
+  return `<svg viewBox="0 0 64 64" width="${size}" height="${size}">
+    <path d="M20 34 L14 58 L32 48 L50 58 L44 34Z" fill="${dark}"/>
+    <circle cx="32" cy="26" r="20" fill="${fill}" stroke="${dark}" stroke-width="2.5"/>
+    <path d="M23 27l6 6 12-13" fill="none" stroke="${check}" stroke-width="4" stroke-linecap="round" stroke-linejoin="round" opacity="${locked ? 0.5 : 0.9}"/>
+  </svg>`;
+}
+
+// Re-checks every not-yet-unlocked achievement against current state.
+// Call this after anything that could complete one: catches, quests,
+// shop purchases/equips, Santa gifts, and once at boot.
+function checkAchievements(){
+  let changed = false;
+  ACHIEVEMENTS.forEach(ach=>{
+    if(state.achievements[ach.id]) return;
+    if(ach.check(state)){
+      state.achievements[ach.id] = true;
+      changed = true;
+      sfx.quest();
+      showToast(`Achievement unlocked: ${ach.name}`);
+    }
+  });
+  if(changed) saveState();
+}
+
+// Live probability shown in the Help chart — the actual normalized chance
+// of this species biting right now, at the player's current depth.
+function currentChancePercent(sp, level){
+  const pool = unlockedSpecies(level);
+  if(!pool.includes(sp)) return null;
+  if(sp.rarity === 'mythic') return CONFIG.mythicChance * 100;
+  const mythicUnlocked = pool.some(f => f.rarity === 'mythic');
+  const nonMythic = pool.filter(f => f.rarity !== 'mythic');
+  const weights = nonMythic.map(f => speciesEffectiveWeight(f, level));
+  const total = weights.reduce((a,b)=>a+b, 0);
+  const idx = nonMythic.indexOf(sp);
+  if(idx < 0 || total <= 0) return 0;
+  const remainder = mythicUnlocked ? (1 - CONFIG.mythicChance) : 1;
+  return (weights[idx] / total) * remainder * 100;
+}
+
+// Combined chance of landing a specific skin: the base species' own bite
+// chance, times that skin's roll chance on top of it.
+function variantChancePercent(sp, variant, level){
+  const base = currentChancePercent(sp, level);
+  if(base === null) return null;
+  if(variant === 'normal') return base;
+  const vc = variant==='gold' ? sp.goldChance : variant==='galaxy' ? sp.galaxyChance : sp.rainbowChance;
+  if(!vc) return 0;
+  return base * vc;
+}
+
+/* ---- Cast ---- */
+function doCast(){
+  if(game.phase !== 'idle') return;
+  document.getElementById('celebrate').classList.add('hidden'); // last catch card goes away on next cast
+  sfx.cast();
+  setPhase('casting');
+  document.getElementById('lineSvg').classList.add('cast-out');
+  document.getElementById('bobber').style.top = '46%';
+  document.getElementById('castBtn').disabled = true;
+  maybeSantaFlyby();
+
+  const t = setTimeout(()=>{
+    setPhase('waiting');
+    startWaitForBite();
+  }, 650);
+  game.timers.push(t);
+}
+
+// Retracts the line and bobber back up to the rod — called whenever a
+// round ends (miss, catch, snap, or slip) so the next cast starts fresh.
+function retractLine(){
+  document.getElementById('bobber').style.top = '-40%';
+  document.getElementById('lineSvg').classList.remove('cast-out');
+}
+
+// A rare chance that Santa flies across the sky and drops a gift worth
+// 500 Fish Tokens — purely a fun ambient bonus, not tied to any wager.
+function maybeSantaFlyby(){
+  if(rand() > 0.03) return; // ~3% chance per cast
+  const scene = document.getElementById('scene');
+  const santa = document.createElement('div');
+  santa.className = 'santa-flyby';
+  santa.textContent = '\ud83c\udf85\ud83d\udef7';
+  scene.appendChild(santa);
+  setTimeout(()=>{
+    const gift = document.createElement('div');
+    gift.className = 'santa-gift';
+    gift.textContent = '\ud83c\udf81';
+    gift.style.left = (30 + rand()*40) + '%';
+    scene.appendChild(gift);
+    setTimeout(()=>{
+      gift.remove();
+      state.tokens += 500;
+      state.stats.santaGifts = (state.stats.santaGifts||0) + 1;
+      saveState();
+      renderBalance();
+      sfx.gift();
+      showToast('Santa dropped a gift! +500 tokens');
+      checkAchievements();
+    }, 1200);
+  }, 1800);
+  setTimeout(()=>santa.remove(), 4200);
+}
+
+function startWaitForBite(){
+  const wait = randRange(CONFIG.waitMin, CONFIG.waitMax);
+  const t = setTimeout(()=>{
+    if(game.phase !== 'waiting') return;
+    triggerBite();
+  }, wait);
+  game.timers.push(t);
+}
+
+/* ---- Bite + hook-set timing minigame ---- */
+function triggerBite(){
+  sfx.bite();
+  setPhase('biting');
+  game.currentSpecies = pickSpecies();
+  document.getElementById('bobber').style.top = '58%';
+
+  const wrap = document.getElementById('hooksetWrap');
+  const zoneEl = document.getElementById('arcZone');
+  const dotEl = document.getElementById('arcDot');
+  const timerFill = document.getElementById('hooksetTimerFill');
+  const tapCatcher = document.getElementById('tapCatcher');
+
+  // Random target zone placed along the arc; narrower for rarer species
+  const zoneWidthDeg = game.currentSpecies.zoneWidth;
+  const zoneCenter = randRange(30, 150); // degrees along 0-180 arc
+  const zoneStart = Math.max(4, zoneCenter - zoneWidthDeg/2);
+  const zoneEnd = Math.min(176, zoneCenter + zoneWidthDeg/2);
+  drawArcSegment(zoneEl, zoneStart, zoneEnd);
+
+  wrap.classList.add('active');
+  tapCatcher.classList.remove('hidden');
+
+  game.hooksetStart = performance.now();
+  let lastAngle = 0;
+
+  function frame(now){
+    if(game.phase !== 'biting') return;
+    const elapsed = now - game.hooksetStart;
+    const remain = Math.max(0, 1 - elapsed/CONFIG.hooksetWindowMs);
+    timerFill.style.width = (remain*100)+'%';
+
+    const t = elapsed/1000;
+    const osc = (Math.sin(t*CONFIG.hooksetOscSpeed*Math.PI) + 1) / 2; // 0..1
+    const angle = osc*176 + 2;
+    lastAngle = angle;
+    positionArcDot(dotEl, angle);
+
+    if(elapsed >= CONFIG.hooksetWindowMs){
+      resolveHookset(false, zoneStart, zoneEnd, lastAngle);
+      return;
+    }
+    game.hooksetRAF = requestAnimationFrame(frame);
+  }
+  game.hooksetRAF = requestAnimationFrame(frame);
+
+  tapCatcher.onclick = () => {
+    if(game.phase !== 'biting') return;
+    resolveHookset(true, zoneStart, zoneEnd, lastAngle);
+  };
+}
+
+function polarPoint(angleDeg, r=130, cx=150, cy=150){
+  const rad = (180-angleDeg) * Math.PI/180;
+  return { x: cx + r*Math.cos(rad) * -1 + 0, y: cy - r*Math.sin(rad) };
+}
+// Simpler: arc spans left(0deg,~x=20,y=120) to right(180deg,~x=280,y=120), apex at 90deg top (x=150,y=~-10 scaled)
+function arcXY(angleDeg){
+  const cx=150, cy=120, r=130;
+  const rad = angleDeg*Math.PI/180;
+  const x = cx - r*Math.cos(rad);
+  const y = cy - r*Math.sin(rad);
+  return {x,y};
+}
+function positionArcDot(dotEl, angleDeg){
+  const p = arcXY(angleDeg);
+  dotEl.setAttribute('cx', p.x); dotEl.setAttribute('cy', p.y);
+}
+function drawArcSegment(pathEl, startDeg, endDeg){
+  const p1 = arcXY(startDeg), p2 = arcXY(endDeg);
+  const largeArc = (endDeg-startDeg) > 180 ? 1 : 0;
+  pathEl.setAttribute('d', `M${p1.x},${p1.y} A130,130 0 ${largeArc} 1 ${p2.x},${p2.y}`);
+}
+
+function resolveHookset(tapped, zoneStart, zoneEnd, angle){
+  cancelAnimationFrame(game.hooksetRAF);
+  document.getElementById('hooksetWrap').classList.remove('active');
+  document.getElementById('tapCatcher').classList.add('hidden');
+
+  const inZone = tapped && angle >= zoneStart && angle <= zoneEnd;
+  // Precision: 0 (edge) to 1 (dead center)
+  const center = (zoneStart+zoneEnd)/2;
+  const halfWidth = Math.max(1,(zoneEnd-zoneStart)/2);
+  const precision = inZone ? 1 - Math.min(1, Math.abs(angle-center)/halfWidth) : 0;
+
+  if(!inZone){
+    sfx.hookMiss();
+    showToast('The fish got away!');
+    retractLine();
+    setPhase('idle');
+    document.getElementById('castBtn').disabled = false;
+    return;
+  }
+
+  sfx.hookGood();
+  game.hooksetPrecision = precision;
+  startReeling();
+}
+
+/* ---- Reeling minigame ---- */
+function startReeling(){
+  setPhase('reeling');
+  const sp = game.currentSpecies;
+  document.getElementById('reelSpeciesLabel').textContent = `Something's on the line…`;
+
+  // The equipped line's `boost` % makes tension build more slowly —
+  // a stronger line is more forgiving to reel with.
+  const lineItem = CONFIG.shop.line.find(l => l.id === state.equipped.line);
+  const lineFactor = 1 - ((lineItem && lineItem.boost) || 0)/100;
+
+  const zoneEl = document.getElementById('tensionZone');
+  const trackEl = document.getElementById('tensionTrack');
+  const zoneWidth = sp.tensionZoneWidth * 0.4; // green zone shrunk by 60%
+  const zoneCenter = randRange(35, 65);
+  const zStart = Math.max(2, zoneCenter - zoneWidth/2);
+  const zEnd = Math.min(98, zoneCenter + zoneWidth/2);
+  zoneEl.style.left = zStart+'%'; zoneEl.style.width = (zEnd-zStart)+'%';
+
+  document.getElementById('reelWrap').classList.add('active');
+
+  let tension = 20, progress = 0, holding = false;
+  let safeTimeMs = 0, totalTimeMs = 0;
+  let aboveZoneMs = 0, belowZoneMs = 0, redZoneMs = 0;
+  let last = performance.now();
+  const start = last;
+  const btn = document.getElementById('reelBtn');
+  const tensionFill = document.getElementById('tensionFill');
+  const progressFill = document.getElementById('progressFill');
+
+  function setHold(v){
+    holding = v;
+    btn.classList.toggle('holding', v);
+  }
+  const down = (e)=>{ e.preventDefault(); setHold(true); };
+  const up = (e)=>{ e.preventDefault(); setHold(false); };
+  btn.addEventListener('pointerdown', down);
+  window.addEventListener('pointerup', up);
+  btn.addEventListener('pointerleave', ()=>{});
+
+  let tickAccum = 0;
+
+  function frame(now){
+    if(game.phase !== 'reeling'){ cleanup(); return; }
+    const dt = Math.min(50, now-last); last = now;
+    totalTimeMs += dt;
+    tickAccum += dt;
+
+    const inZoneNow = tension >= zStart && tension <= zEnd;
+    // Being outside the green zone makes tension build noticeably faster —
+    // easier to snap the line or lose the fish if you're not managing it.
+    const zonePenalty = inZoneNow ? 1 : 1.8;
+
+    // passive fish resistance always nudges tension up a bit
+    tension += (CONFIG.reelDriftRate * dt/1000) * 0.4 * zonePenalty;
+    if(holding){
+      tension += CONFIG.reelHoldTensionRate * dt/1000 * lineFactor * zonePenalty;
+    }else{
+      tension -= CONFIG.reelDecayRate * dt/1000;
+    }
+    tension = Math.max(0, Math.min(100, tension));
+
+    const inZone = tension >= zStart && tension <= zEnd;
+    const aboveZone = tension > zEnd;
+    const belowZone = tension < zStart;
+    if(inZone) safeTimeMs += dt;
+    trackEl.classList.toggle('out-zone', !inZone);
+
+    // Sustained time on the wrong side of the green zone ends the round —
+    // too tight for too long snaps the line, too slack for too long and
+    // the fish works itself free.
+    aboveZoneMs = aboveZone ? aboveZoneMs + dt : 0;
+    belowZoneMs = belowZone ? belowZoneMs + dt : 0;
+
+    if(holding){
+      const rate = inZone ? CONFIG.reelProgressRate : CONFIG.reelProgressRate*0.45;
+      progress += rate*dt/1000;
+    }else{
+      progress -= CONFIG.reelProgressDecay*dt/1000;
+    }
+    progress = Math.max(0, Math.min(100, progress));
+
+    tensionFill.style.width = tension+'%';
+    const inRed = tension > 85;
+    tensionFill.classList.toggle('danger', inRed);
+    redZoneMs = inRed ? redZoneMs + dt : 0;
+    progressFill.style.width = progress+'%';
+
+    if(tickAccum > 220){ tickAccum = 0; if(holding) sfx.reelTick(); }
+
+    if(tension >= 100 || aboveZoneMs > 3000 || redZoneMs > 1500){
+      sfx.snap();
+      showToast('The line snapped!');
+      cleanup();
+      setPhase('idle');
+      retractLine();
+      document.getElementById('castBtn').disabled = false;
+      return;
+    }
+    if(belowZoneMs > 3000){
+      showToast('The fish slipped away!');
+      cleanup();
+      setPhase('idle');
+      retractLine();
+      document.getElementById('castBtn').disabled = false;
+      return;
+    }
+    if(progress >= 100){
+      const perf = clamp01(safeTimeMs/Math.max(1,totalTimeMs));
+      const blended = clamp01(perf*0.7 + (game.hooksetPrecision||0)*0.3);
+      finishCatch(blended);
+      cleanup();
+      return;
+    }
+    if(now-start > CONFIG.reelDurationLimitMs){
+      showToast('It slipped away…');
+      cleanup();
+      setPhase('idle');
+      retractLine();
+      document.getElementById('castBtn').disabled = false;
+      return;
+    }
+    game.reelRAF = requestAnimationFrame(frame);
+  }
+  function cleanup(){
+    cancelAnimationFrame(game.reelRAF);
+    document.getElementById('reelWrap').classList.remove('active');
+    trackEl.classList.remove('out-zone');
+    btn.removeEventListener('pointerdown', down);
+    window.removeEventListener('pointerup', up);
+  }
+  game.reelRAF = requestAnimationFrame(frame);
+}
+function clamp01(v){ return Math.max(0, Math.min(1, v)); }
+
+/* ---- Catch resolution ---- */
+function finishCatch(performanceScore){
+  const sp = game.currentSpecies;
+  let reward = Math.round(sp.rewardMin + (sp.rewardMax-sp.rewardMin) * performanceScore);
+
+  // Some species have a chance of biting as a special-skin variant —
+  // Gold, Galaxy, or (mythic only) Rainbow — each worth a reward multiplier.
+  const variant = rollVariant(sp);
+  reward = Math.round(reward * VARIANT_REWARD_MULT[variant]);
+
+  state.tokens += reward;
+  state.totalCatches += 1;
+
+  const isFirstCatch = !state.catchCounts[sp.id];
+  state.catchCounts[sp.id] = (state.catchCounts[sp.id] || 0) + 1;
+  if(isFirstCatch) state.newlyCaught[sp.id] = true;
+
+  if(variant !== 'normal'){
+    const variantKey = `${sp.id}_${variant}`;
+    const isFirstVariant = !state.catchCounts[variantKey];
+    state.catchCounts[variantKey] = (state.catchCounts[variantKey] || 0) + 1;
+    if(isFirstVariant) state.newlyCaught[variantKey] = true;
+  }
+
+  state.history.unshift({ id: sp.id, name: sp.name, reward, ts: Date.now() });
+  state.history = state.history.slice(0, CONFIG.maxRecentHistory);
+  saveState();
+
+  retractLine();
+  document.getElementById('castBtn').disabled = false;
+  setPhase('idle');
+
+  renderBalance();
+  renderDepth();
+  updateQuestsOnCatch(sp, variant==='gold');
+  updateQuestsOnDepth();
+
+  if(sp.rarity === 'mythic'){
+    document.getElementById('trophyBadge').classList.remove('hidden');
+    burstConfetti();
+  }
+
+  let tier = 'normal';
+  if(performanceScore >= CONFIG.celebrateEpicThreshold) tier='legendary';
+  else if(performanceScore >= CONFIG.celebrateBigThreshold) tier='epic';
+
+  if(tier === 'legendary'){ state.stats.perfectCatches = (state.stats.perfectCatches||0) + 1; }
+
+  if(tier==='legendary') sfx.catchEpic();
+  else if(tier==='epic') sfx.catchBig();
+  else sfx.catchSmall();
+
+  showCatchCard(sp, reward, performanceScore, tier, variant);
+  checkAchievements();
+}
+
+// Confetti burst — reserved for the mythic Ancient Woolly Shark catch.
+function burstConfetti(){
+  const wrap = document.querySelector('.scene-wrap');
+  const colors = ['#FFD166','#6EF2B3','#B98CF2','#6FB6FF','#FF9152','#F5FBFF'];
+  for(let i=0;i<70;i++){
+    const p = document.createElement('div');
+    p.className = 'confetti-piece';
+    p.style.left = (rand()*100) + '%';
+    p.style.background = colors[Math.floor(rand()*colors.length)];
+    p.style.setProperty('--rot', (rand()*360) + 'deg');
+    p.style.setProperty('--drift', (rand()*160-80) + 'px');
+    const dur = 1.6 + rand()*1.4;
+    p.style.animationDuration = dur + 's';
+    p.style.animationDelay = (rand()*0.4) + 's';
+    p.style.width = (6+rand()*6) + 'px';
+    p.style.height = (10+rand()*8) + 'px';
+    wrap.appendChild(p);
+    setTimeout(()=>p.remove(), (dur+0.6)*1000);
+  }
+}
+
+function showCatchCard(sp, reward, performanceScore, tier, variant){
+  const wrap = document.getElementById('celebrate');
+  const card = document.getElementById('catchCard');
+  const tierLabel = tier==='legendary' ? 'Perfect Catch' : tier==='epic' ? 'Big Catch' : 'Nice Catch';
+  const tierClass = tier==='legendary' ? 'legendary' : tier==='epic' ? 'epic' : 'big';
+
+  card.innerHTML = `
+    ${tier!=='normal' ? `<div class="catch-tier ${tierClass}">${tierLabel}</div>` : ''}
+    <div class="fish-render${variant!=='normal' ? ' '+variant+'-glow' : ''}">${fishSVG(sp,120,variant)}</div>
+    <div class="catch-name">${sp.name}</div>
+    <div class="tag-stack">
+      ${rarityTagHTML(sp)}
+      ${variant!=='normal' ? `<span class="skin-tag ${variant}">${variant} \u00d7${VARIANT_REWARD_MULT[variant]}</span>` : ''}
+    </div>
+    <div class="catch-reward">+${fmt(reward)} Fish Tokens</div>
+    <div class="catch-perf">Skill score: ${Math.round(performanceScore*100)}%</div>
+    <button class="catch-close" id="catchCloseBtn">Nice</button>
+  `;
+  wrap.classList.remove('hidden');
+  if(tier!=='normal'){ wrap.classList.add('shake'); setTimeout(()=>wrap.classList.remove('shake'), 500); }
+  document.getElementById('catchCloseBtn').onclick = () => wrap.classList.add('hidden');
+}
+
+/* =========================================================================
+   RENDERING HELPERS
+   ========================================================================= */
+function fmt(n){ return n.toLocaleString('en-US'); }
+
+function renderBalance(){ document.getElementById('balanceNum').textContent = fmt(state.tokens); }
+function renderDepth(){ document.getElementById('depthNum').textContent = fmt(state.totalCatches); }
+function showToast(msg){
+  const t = document.getElementById('toast');
+  t.textContent = msg;
+  t.classList.add('show');
+  clearTimeout(showToast._t);
+  showToast._t = setTimeout(()=>t.classList.remove('show'), 1600);
+}
+
+/* =========================================================================
+   SHOP
+   ========================================================================= */
+let shopCat = 'rod';
+function renderFishIndex(){
+  const grid = document.getElementById('indexGrid');
+  grid.className = 'index-grid';
+  grid.innerHTML = '';
+  const level = currentDepthLevel();
+  const newIds = Object.keys(state.newlyCaught || {});
+  const entries = buildIndexEntries();
+  entries.forEach(({sp, variant, key})=>{
+    const count = state.catchCounts[key] || 0;
+    const caught = count > 0;
+    const isNew = !!state.newlyCaught[key];
+    const div = document.createElement('div');
+    div.className = 'index-item' + (caught ? '' : ' locked');
+    const chance = variantChancePercent(sp, variant, level);
+    const chanceText = chance === null ? 'Locked' : `${chance < 0.1 ? chance.toFixed(2) : chance.toFixed(1)}% chance`;
+    const tagHTML = variant === 'normal'
+      ? rarityTagHTML(sp)
+      : `${rarityTagHTML(sp)}<span class="skin-tag ${variant}">${variant}</span>`;
+    div.innerHTML = `
+      ${isNew ? `<div class="new-tag">NEW</div>` : ''}
+      ${caught ? `<div class="index-count">×${count}</div>` : ''}
+      <div class="index-thumb">${fishSVG(sp, 64, variant)}</div>
+      <div class="index-name">${caught ? sp.name : '???'}</div>
+      <div class="index-chance">${chanceText}</div>
+      <div class="tag-stack">${tagHTML}</div>
+    `;
+    grid.appendChild(div);
+  });
+  if(newIds.length){ state.newlyCaught = {}; saveState(); }
+}
+
+function renderShop(){
+  const grid = document.getElementById('shopGrid');
+  grid.innerHTML = '';
+
+  if(shopCat === 'depth'){
+    renderDepthShop(grid);
+    return;
+  }
+  if(shopCat === 'upgrade'){
+    renderUpgradeShop(grid);
+    return;
+  }
+
+  grid.style.gridTemplateColumns = '';
+  const items = CONFIG.shop[shopCat];
+  items.forEach(item=>{
+    const owned = state.owned[shopCat].includes(item.id);
+    const equipped = state.equipped[shopCat] === item.id;
+    const canAfford = state.tokens >= item.price;
+    const boostText = (shopCat==='line' && item.boost)
+      ? `+${item.boost}% stronger`
+      : (shopCat==='lure' && item.boost)
+      ? `+${item.boost}% rare-fish chance`
+      : '';
+    const div = document.createElement('div');
+    div.className = 'shop-item';
+    const swatchHTML = (shopCat==='lure' && item.icon)
+      ? `<div class="shop-swatch lure-swatch">${item.icon}</div>`
+      : `<div class="shop-swatch" style="background:${item.color};"></div>`;
+    div.innerHTML = `
+      ${swatchHTML}
+      <div class="shop-name">${item.name}</div>
+      ${boostText ? `<div class="shop-boost">${boostText}</div>` : ''}
+      <div class="shop-price">${item.price===0 ? 'Free' : fmt(item.price)+' tokens'}</div>
+      <button class="shop-btn ${owned ? (equipped?'equipped':'equip') : 'buy'}" ${(!owned && !canAfford) ? 'disabled':''}>
+        ${equipped ? 'Equipped' : owned ? 'Equip' : 'Buy'}
+      </button>
+    `;
+    div.querySelector('button').onclick = () => {
+      if(!owned){
+        if(state.tokens < item.price) return;
+        state.tokens -= item.price;
+        state.owned[shopCat].push(item.id);
+        sfx.buy();
+      }
+      state.equipped[shopCat] = item.id;
+      saveState();
+      applyCosmetics();
+      renderBalance();
+      renderShop();
+      checkAchievements();
+    };
+    grid.appendChild(div);
+  });
+}
+function renderDepthShop(grid){
+  grid.style.gridTemplateColumns = '1fr';
+
+  const status = document.createElement('div');
+  status.className = 'shop-item';
+  status.style.textAlign = 'left';
+  status.innerHTML = `
+    <div class="shop-name" style="font-size:14px;margin-bottom:4px;">Purchased Depth: ${state.purchasedDepth}</div>
+    <div style="font-size:12px;color:var(--ice-dim);line-height:1.5;">
+      Buying depth unlocks rarer species right away, on top of whatever you've
+      already reached by catching fish. Each level goes 5 deeper than the last,
+      and costs double what the one before it did.
+    </div>
+  `;
+  grid.appendChild(status);
+
+  const price = nextDepthLevelPrice();
+  const nextLevel = state.depthLevelsBought + 1;
+  const resultingDepth = state.purchasedDepth + CONFIG.depthLevelStep;
+  const canAfford = state.tokens >= price;
+
+  const card = document.createElement('div');
+  card.className = 'shop-item';
+  card.innerHTML = `
+    <div class="shop-name">Depth Level ${nextLevel}</div>
+    <div style="font-size:12px;color:var(--ice-dim);margin-bottom:6px;">Reach depth ${resultingDepth}</div>
+    <div class="shop-price">${fmt(price)} tokens</div>
+    <button class="shop-btn buy" ${canAfford ? '' : 'disabled'}>Buy Level</button>
+  `;
+  card.querySelector('button').onclick = () => {
+    if(buyDepthLevel()){ renderShop(); renderDepth(); }
+  };
+  grid.appendChild(card);
+}
+
+function renderUpgradeShop(grid){
+  grid.style.gridTemplateColumns = '1fr';
+  CONFIG.shop.upgrade.forEach(item=>{
+    const owned = state.owned.upgrade.includes(item.id);
+    const canAfford = state.tokens >= item.price;
+    const div = document.createElement('div');
+    div.className = 'shop-item';
+    div.style.textAlign = 'left';
+    div.innerHTML = `
+      <div class="shop-name" style="font-size:14px;">${item.name}</div>
+      <div style="font-size:12px;color:var(--ice-dim);margin:4px 0 8px;line-height:1.5;">${item.desc}</div>
+      <div class="shop-price">${fmt(item.price)} tokens</div>
+      <button class="shop-btn ${owned ? 'equipped' : 'buy'}" ${(!owned && !canAfford) ? 'disabled':''}>${owned ? 'Owned' : 'Buy'}</button>
+    `;
+    if(!owned){
+      div.querySelector('button').onclick = () => {
+        if(state.tokens < item.price) return;
+        state.tokens -= item.price;
+        state.owned.upgrade.push(item.id);
+        sfx.buy();
+        saveState();
+        renderBalance();
+        renderShop();
+        applyThermalRadar();
+        checkAchievements();
+      };
+    }
+    grid.appendChild(div);
+  });
+}
+
+function applyThermalRadar(){
+  const hasRadar = state.owned.upgrade.includes('upgrade_radar');
+  document.getElementById('scene').classList.toggle('radar-on', hasRadar);
+}
+
+function applyCosmetics(){
+  const lineColor = CONFIG.shop.line.find(l=>l.id===state.equipped.line)?.color || '#F5FBFF';
+  const lureItem = CONFIG.shop.lure.find(l=>l.id===state.equipped.lure);
+  const cabinColor = CONFIG.shop.cabin.find(c=>c.id===state.equipped.cabin)?.color || '#123350';
+  document.getElementById('linePath').style.stroke = lineColor;
+  document.getElementById('bobber').innerHTML = (lureItem && lureItem.icon) || '';
+  document.documentElement.style.setProperty('--bg-mid-2', cabinColor);
+  const cabinBody = document.querySelector('.cabin .body');
+  if(cabinBody) cabinBody.style.background = cabinColor;
+}
+
+/* =========================================================================
+   MODALS
+   ========================================================================= */
+function openModal(id){ document.getElementById(id).classList.add('show'); }
+function closeModal(id){ document.getElementById(id).classList.remove('show'); }
+
+document.querySelectorAll('[data-close]').forEach(btn=>{
+  btn.addEventListener('click', ()=>closeModal(btn.dataset.close));
+});
+document.querySelectorAll('.modal-backdrop').forEach(bd=>{
+  bd.addEventListener('click', (e)=>{ if(e.target===bd) bd.classList.remove('show'); });
+});
+
+document.getElementById('btnIndex').onclick = ()=>{ renderFishIndex(); openModal('indexModal'); };
+document.getElementById('btnQuests').onclick = ()=>{ renderQuests(); openModal('questModal'); };
+document.getElementById('btnAchievements').onclick = ()=>{ renderAchievements(); openModal('achModal'); };
+document.getElementById('btnHelp').onclick = ()=>{ renderSpeciesList(); openModal('helpModal'); };
+document.getElementById('btnSettings').onclick = ()=> openModal('settingsModal');
+document.getElementById('cabinShopBtn').onclick = ()=>{ renderShop(); openModal('shopModal'); };
+
+document.getElementById('achTabs').addEventListener('click', (e)=>{
+  const tab = e.target.closest('.tab'); if(!tab) return;
+  document.querySelectorAll('#achTabs .tab').forEach(t=>t.classList.remove('active'));
+  tab.classList.add('active');
+  const which = tab.dataset.tab;
+  document.getElementById('achBadges').classList.toggle('hidden', which !== 'badges');
+  document.getElementById('achHowTo').classList.toggle('hidden', which !== 'howto');
+});
+
+// Grid of medal badges (locked ones greyed out), and a quest-style list
+// explaining how to unlock each one.
+function renderAchievements(){
+  checkAchievements();
+  const badges = document.getElementById('achBadges');
+  const howto = document.getElementById('achHowTo');
+  badges.innerHTML = '';
+  howto.innerHTML = '';
+  ACHIEVEMENTS.forEach(ach=>{
+    const unlocked = !!state.achievements[ach.id];
+
+    const box = document.createElement('div');
+    box.className = 'index-item' + (unlocked ? '' : ' locked');
+    box.innerHTML = `
+      <div class="index-thumb">${achievementSVG(ach, 64, !unlocked)}</div>
+      <div class="index-name">${unlocked ? ach.name : '???'}</div>
+      <span class="rarity-tag ${ach.rarity}">${ach.rarity==='mythic' ? '\ud83d\udc51 ' : ''}${ach.rarity}</span>
+    `;
+    badges.appendChild(box);
+
+    const row = document.createElement('div');
+    row.className = 'quest-row' + (unlocked ? ' done' : '');
+    row.innerHTML = `
+      <div class="quest-desc">${ach.name}${unlocked ? ' \u2713' : ''}
+        <span class="rarity-tag ${ach.rarity}" style="margin-left:6px;">${ach.rarity}</span>
+      </div>
+      <div class="quest-sub">${ach.desc}</div>
+    `;
+    howto.appendChild(row);
+  });
+}
+
+/* ---- Account (local profile) ---- */
+let accountMode = 'login';
+function renderAccountModal(){
+  const loggedOut = document.getElementById('accountLoggedOutView');
+  const loggedIn = document.getElementById('accountLoggedInView');
+  document.getElementById('accountError').classList.add('hidden');
+  document.getElementById('accountUsername').value = '';
+  document.getElementById('accountPassword').value = '';
+  if(currentProfileUser){
+    document.getElementById('accountTitle').textContent = 'Account';
+    document.getElementById('accountCurrentName').textContent = currentProfileUser;
+    loggedOut.classList.add('hidden');
+    loggedIn.classList.remove('hidden');
+    document.getElementById('accountFriendCode').textContent = myFriendCode() || '----';
+    renderProfilePicRow();
+    renderProfileBgRow();
+  }else{
+    document.getElementById('accountTitle').textContent = 'Sign In';
+    loggedOut.classList.remove('hidden');
+    loggedIn.classList.add('hidden');
+    setAccountMode('login');
+  }
+}
+// Looks up (and backfills, for profiles created before friend codes
+// existed) the signed-in profile's own friend code.
+function myFriendCode(){
+  if(!currentProfileUser) return null;
+  const accounts = loadAccounts();
+  const key = currentProfileUser.toLowerCase();
+  const acc = accounts[key];
+  if(!acc) return null;
+  if(!acc.friendCode){
+    acc.friendCode = generateFriendCode(accounts);
+    saveAccounts(accounts);
+  }
+  return acc.friendCode;
+}
+function renderProfilePicRow(){
+  const row = document.getElementById('profilePicRow');
+  row.innerHTML = '';
+  PROFILE_PIC_IDS.forEach((id, i)=>{
+    const sp = CONFIG.species.find(s=>s.id===id);
+    const swatch = document.createElement('div');
+    swatch.className = 'profile-pic-swatch' + (state.profilePic===i ? ' selected' : '');
+    swatch.style.background = state.profileBg || PROFILE_BG_COLORS[0];
+    swatch.innerHTML = fishSVG(sp, 34);
+    swatch.onclick = () => {
+      state.profilePic = i;
+      saveState();
+      renderProfilePicRow();
+    };
+    row.appendChild(swatch);
+  });
+}
+function renderProfileBgRow(){
+  const row = document.getElementById('profileBgRow');
+  row.innerHTML = '';
+  PROFILE_BG_COLORS.forEach(color=>{
+    const swatch = document.createElement('div');
+    swatch.className = 'profile-bg-swatch' + (state.profileBg===color ? ' selected' : '');
+    swatch.style.background = color;
+    swatch.onclick = () => {
+      state.profileBg = color;
+      saveState();
+      renderProfilePicRow();
+      renderProfileBgRow();
+    };
+    row.appendChild(swatch);
+  });
+}
+function setAccountMode(mode){
+  accountMode = mode;
+  document.querySelectorAll('#accountTabs .tab').forEach(t=>t.classList.toggle('active', t.dataset.mode===mode));
+  document.getElementById('accountSubmit').textContent = mode==='signup' ? 'Sign Up' : 'Log In';
+  document.getElementById('accountPassword').autocomplete = mode==='signup' ? 'new-password' : 'current-password';
+  document.getElementById('accountError').classList.add('hidden');
+}
+document.getElementById('btnAccount').onclick = ()=>{ renderAccountModal(); openModal('accountModal'); };
+document.getElementById('accountTabs').addEventListener('click', (e)=>{
+  const tab = e.target.closest('.tab'); if(!tab) return;
+  setAccountMode(tab.dataset.mode);
+});
+document.getElementById('accountSubmit').onclick = ()=>{
+  const username = document.getElementById('accountUsername').value.trim();
+  const password = document.getElementById('accountPassword').value;
+  const errEl = document.getElementById('accountError');
+  errEl.classList.add('hidden');
+
+  if(username.length < 2){ errEl.textContent = 'Username needs to be at least 2 characters.'; errEl.classList.remove('hidden'); return; }
+  if(password.length < 4){ errEl.textContent = 'Password needs to be at least 4 characters.'; errEl.classList.remove('hidden'); return; }
+
+  const result = accountMode==='signup' ? signUp(username, password) : logIn(username, password);
+  if(!result.ok){ errEl.textContent = result.error; errEl.classList.remove('hidden'); return; }
+
+  closeModal('accountModal');
+  showToast(accountMode==='signup' ? `Welcome, ${username}!` : `Welcome back, ${currentProfileUser}!`);
+};
+document.getElementById('accountLogoutBtn').onclick = ()=>{
+  logOut();
+  closeModal('accountModal');
+  showToast('Signed out — back to guest play');
+};
+
+/* ---- Friends (local-device only — see the modal's own disclaimer) ---- */
+document.getElementById('btnFriends').onclick = ()=>{ renderFriendsModal(); openModal('friendsModal'); };
+document.getElementById('friendsTabs').addEventListener('click', (e)=>{
+  const tab = e.target.closest('.tab'); if(!tab) return;
+  document.querySelectorAll('#friendsTabs .tab').forEach(t=>t.classList.remove('active'));
+  tab.classList.add('active');
+  const which = tab.dataset.ftab;
+  document.getElementById('friendsMine').classList.toggle('hidden', which!=='mine');
+  document.getElementById('friendsAdd').classList.toggle('hidden', which!=='add');
+  document.getElementById('friendsLeaderboard').classList.toggle('hidden', which!=='leaderboard');
+});
+
+function friendsSignInGateHTML(){
+  return `<p style="font-size:13px;color:var(--ice-dim);text-align:center;padding:24px 10px;">Sign in to a local profile to add friends and see the leaderboard.</p>`;
+}
+function friendProfilePicHTML(theirState, size){
+  const idx = (theirState && theirState.profilePic) || 0;
+  const bg = (theirState && theirState.profileBg) || PROFILE_BG_COLORS[0];
+  const sp = CONFIG.species.find(s=>s.id===PROFILE_PIC_IDS[idx]) || CONFIG.species.find(s=>s.id===PROFILE_PIC_IDS[0]);
+  return `<div style="width:${size}px;height:${size}px;border-radius:50%;background:${bg};display:flex;align-items:center;justify-content:center;flex-shrink:0;">${fishSVG(sp, size*0.62)}</div>`;
+}
+
+function renderFriendsModal(){
+  renderFriendsMineTab();
+  renderFriendsAddTab();
+  renderFriendsLeaderboardTab();
+}
+
+function renderFriendsMineTab(){
+  const el = document.getElementById('friendsMine');
+  if(!currentProfileUser){ el.innerHTML = friendsSignInGateHTML(); return; }
+  const friends = state.friends || [];
+  if(!friends.length){
+    el.innerHTML = `<p style="font-size:13px;color:var(--ice-dim);text-align:center;padding:24px 10px;">You haven't added any friends yet — try the Add Friend tab.</p>`;
+    return;
+  }
+  const accounts = loadAccounts();
+  el.innerHTML = '';
+  friends.forEach(code=>{
+    const acc = Object.values(accounts).find(a => a.friendCode === code);
+    const row = document.createElement('div');
+    row.className = 'quest-row';
+    if(!acc){
+      row.innerHTML = `<div class="quest-desc">Unknown friend</div><div class="quest-sub">Code ${code} no longer matches a profile on this device.</div>`;
+    }else{
+      const theirState = peekProfileState(acc.display);
+      const catches = theirState ? (theirState.totalCatches||0) : 0;
+      row.innerHTML = `
+        <div style="display:flex;align-items:center;gap:12px;">
+          ${friendProfilePicHTML(theirState, 44)}
+          <div style="flex:1;">
+            <div class="quest-desc">${acc.display}</div>
+            <div class="quest-sub">Code ${acc.friendCode} \u00b7 ${fmt(catches)} fish caught</div>
+          </div>
+        </div>
+      `;
+    }
+    el.appendChild(row);
+  });
+}
+
+function renderFriendsAddTab(){
+  const el = document.getElementById('friendsAdd');
+  if(!currentProfileUser){ el.innerHTML = friendsSignInGateHTML(); return; }
+  el.innerHTML = `
+    <p style="font-size:12.5px;color:var(--ice-dim);line-height:1.5;margin:0 0 14px;">Enter a friend's 4-character code — they'll need a profile on this same device.</p>
+    <div class="account-field">
+      <label>Friend Code</label>
+      <input type="text" id="friendCodeInput" maxlength="4" placeholder="e.g. K7QM" style="text-transform:uppercase;">
+    </div>
+    <button class="cast-btn" style="width:100%;" id="friendCodeSubmit">Add Friend</button>
+    <div id="friendAddError" class="account-error hidden" style="margin-top:10px;"></div>
+  `;
+  document.getElementById('friendCodeSubmit').onclick = ()=>{
+    const input = document.getElementById('friendCodeInput');
+    const code = input.value.trim().toUpperCase();
+    const errEl = document.getElementById('friendAddError');
+    errEl.classList.add('hidden');
+    if(code.length !== 4){ errEl.textContent = 'Codes are 4 characters.'; errEl.classList.remove('hidden'); return; }
+    const accounts = loadAccounts();
+    const acc = Object.values(accounts).find(a => a.friendCode === code);
+    if(!acc){ errEl.textContent = 'No profile with that code exists on this device.'; errEl.classList.remove('hidden'); return; }
+    if(acc.display.toLowerCase() === currentProfileUser.toLowerCase()){ errEl.textContent = "That's your own code!"; errEl.classList.remove('hidden'); return; }
+    state.friends = state.friends || [];
+    if(state.friends.includes(code)){ errEl.textContent = 'Already added.'; errEl.classList.remove('hidden'); return; }
+    state.friends.push(code);
+    saveState();
+    input.value = '';
+    showToast(`Added ${acc.display} as a friend!`);
+    checkAchievements();
+    renderFriendsMineTab();
+  };
+}
+
+function renderFriendsLeaderboardTab(){
+  const el = document.getElementById('friendsLeaderboard');
+  const accounts = loadAccounts();
+  const rows = Object.values(accounts).map(acc=>{
+    const s = peekProfileState(acc.display);
+    return { name: acc.display, code: acc.friendCode, state: s, catches: s ? (s.totalCatches||0) : 0 };
+  }).sort((a,b) => b.catches - a.catches);
+  if(!rows.length){
+    el.innerHTML = `<p style="font-size:13px;color:var(--ice-dim);text-align:center;padding:24px 10px;">No profiles on this device yet.</p>`;
+    return;
+  }
+  el.innerHTML = '';
+  rows.forEach((r,i)=>{
+    const mine = currentProfileUser && r.name.toLowerCase() === currentProfileUser.toLowerCase();
+    const row = document.createElement('div');
+    row.className = 'quest-row' + (mine ? ' done' : '');
+    row.innerHTML = `
+      <div style="display:flex;align-items:center;gap:12px;">
+        ${friendProfilePicHTML(r.state, 40)}
+        <div style="flex:1;">
+          <div class="quest-desc">#${i+1} ${r.name}${mine ? ' (you)' : ''}</div>
+          <div class="quest-sub">Code ${r.code||'----'} \u00b7 ${fmt(r.catches)} fish caught</div>
+        </div>
+      </div>
+    `;
+    el.appendChild(row);
+  });
+}
+
+document.getElementById('shopTabs').addEventListener('click', (e)=>{
+  const tab = e.target.closest('.tab'); if(!tab) return;
+  document.querySelectorAll('#shopTabs .tab').forEach(t=>t.classList.remove('active'));
+  tab.classList.add('active');
+  shopCat = tab.dataset.cat;
+  renderShop();
+});
+
+function renderSpeciesList(){
+  const el = document.getElementById('speciesList');
+  el.innerHTML = '';
+  const level = currentDepthLevel();
+  CONFIG.species.forEach(sp=>{
+    const unlocked = level >= sp.depthRequired;
+    const chance = unlocked ? currentChancePercent(sp, level) : null;
+    const skinBits = [];
+    if(sp.goldChance) skinBits.push(`Gold ${Math.round(sp.goldChance*100)}%`);
+    if(sp.galaxyChance) skinBits.push(`Galaxy ${Math.round(sp.galaxyChance*100)}%`);
+    if(sp.rainbowChance) skinBits.push(`Rainbow ${sp.rainbowChance*100}%`);
+    const row = document.createElement('div');
+    row.className = 'species-row';
+    if(!unlocked) row.style.opacity = '0.55';
+    row.innerHTML = `
+      <div class="sw">${fishSVG(sp,34)}</div>
+      <div class="info">
+        <div class="nm">${sp.name} ${rarityTagHTML(sp)}</div>
+        <div class="rw">${sp.rewardMin}–${sp.rewardMax} tokens</div>
+        ${skinBits.length ? `<div class="rw" style="color:var(--ice-dim);">${skinBits.join(' · ')}</div>` : ''}
+      </div>
+      <div class="lock">${unlocked
+        ? `<span class="chance-tag">${chance.toFixed(1)}% now</span>`
+        : `Unlocks at ${sp.depthRequired} Fish Caught, or buy depth in the shop`}</div>
+    `;
+    el.appendChild(row);
+  });
+}
+
+/* ---- Settings ---- */
+document.getElementById('soundSwitch').onclick = function(){
+  state.soundOn = !state.soundOn;
+  this.classList.toggle('on', state.soundOn);
+  saveState();
+};
+document.getElementById('snowSwitch').onclick = function(){
+  state.snowOn = !state.snowOn;
+  this.classList.toggle('on', state.snowOn);
+  saveState();
+  buildSnow();
+};
+document.getElementById('btnResetGame').onclick = ()=>{
+  document.getElementById('resetArea').classList.add('hidden');
+  document.getElementById('resetConfirm').classList.remove('hidden');
+};
+document.getElementById('resetCancel').onclick = ()=>{
+  document.getElementById('resetConfirm').classList.add('hidden');
+  document.getElementById('resetArea').classList.remove('hidden');
+};
+document.getElementById('resetOk').onclick = ()=>{
+  state = defaultState();
+  saveState();
+  renderBalance(); renderDepth(); applyCosmetics(); applyThermalRadar();
+  document.getElementById('trophyBadge').classList.add('hidden');
+  regenerateQuests();
+  document.getElementById('resetConfirm').classList.add('hidden');
+  document.getElementById('resetArea').classList.remove('hidden');
+  closeModal('settingsModal');
+  showToast('Game data reset');
+};
+
+/* ---- Welcome ---- */
+document.getElementById('welcomeStart').onclick = ()=>{
+  state.seenWelcome = true; saveState();
+  closeModal('welcomeModal');
+};
+
+/* ---- Cast button ---- */
+document.getElementById('castBtn').onclick = doCast;
+
+/* =========================================================================
+   BOOT
+   ========================================================================= */
+function boot(){
+  // Restore a previously signed-in local profile, if this browser has one.
+  const savedProfile = localStorage.getItem(ACTIVE_PROFILE_KEY);
+  if(savedProfile){
+    const accounts = loadAccounts();
+    if(accounts[savedProfile.toLowerCase()]){
+      currentProfileUser = savedProfile;
+      activeStorageKey = profileStorageKey(savedProfile);
+      state = loadState();
+    }else{
+      localStorage.removeItem(ACTIVE_PROFILE_KEY);
+    }
+  }
+
+  buildTreeline();
+  buildSnow();
+  renderBalance();
+  renderDepth();
+  applyCosmetics();
+  applyThermalRadar();
+  ensureQuests();
+  checkAchievements();
+  if((state.catchCounts['woollyshark']||0) > 0) document.getElementById('trophyBadge').classList.remove('hidden');
+  document.getElementById('soundSwitch').classList.toggle('on', state.soundOn);
+  document.getElementById('snowSwitch').classList.toggle('on', state.snowOn);
+  renderAccountButton();
+
+  setTimeout(()=>{
+    document.getElementById('loading').classList.add('hidden');
+    if(!state.seenWelcome) openModal('welcomeModal');
+  }, 900);
+}
+
+/* =========================================================================
+   DAILY QUESTS — 5 random quests, refreshed every 24 hours. Purely a
+   bonus-token system layered on top of normal play; nothing is wagered.
+   ========================================================================= */
+const QUEST_IDS = ['common','rare','epic','legendary','mythic','depth','total','gold'];
+
+function buildQuest(id, level){
+  switch(id){
+    case 'common': { const t = randInt(20,40); return { id, type:'tier', tier:'common', target:t, progress:0, done:false, reward:t*3, desc:`Catch ${t} Common fish` }; }
+    case 'rare': { const t = randInt(15,30); return { id, type:'tier', tier:'rare', target:t, progress:0, done:false, reward:t*5, desc:`Catch ${t} Rare fish` }; }
+    case 'epic': { const t = randInt(3,8); return { id, type:'tier', tier:'epic', target:t, progress:0, done:false, reward:t*20, desc:`Catch ${t} Epic fish` }; }
+    case 'legendary': { const t = randInt(1,3); return { id, type:'tier', tier:'legendary', target:t, progress:0, done:false, reward:t*80, desc:`Catch ${t} Legendary fish` }; }
+    case 'mythic': return { id, type:'tier', tier:'mythic', target:1, progress:0, done:false, reward:400, desc:`Catch the Ancient Woolly Shark` };
+    case 'depth': return { id, type:'depth', startLevel:level, target:1, progress:0, done:false, reward:60, desc:`Go up 1 Depth Level` };
+    case 'total': { const t = randInt(30,60); return { id, type:'total', target:t, progress:0, done:false, reward:Math.round(t*2), desc:`Catch ${t} fish (any kind)` }; }
+    case 'gold': return { id, type:'gold', target:1, progress:0, done:false, reward:250, desc:`Catch a Gold fish` };
+    default: return null;
+  }
+}
+function regenerateQuests(){
+  const ids = QUEST_IDS.slice();
+  for(let i=ids.length-1;i>0;i--){ const j = Math.floor(rand()*(i+1)); [ids[i],ids[j]] = [ids[j],ids[i]]; }
+  const level = currentDepthLevel();
+  const list = ids.slice(0,5).map(id => buildQuest(id, level));
+  state.quests = { generatedAt: Date.now(), list };
+  saveState();
+}
+function ensureQuests(){
+  if(!state.quests || !state.quests.list || (Date.now() - state.quests.generatedAt >= 86400000)){
+    regenerateQuests();
+  }
+}
+function updateQuestsOnCatch(sp, isGold){
+  if(!state.quests) return;
+  let changed = false;
+  state.quests.list.forEach(q=>{
+    if(q.done) return;
+    if(q.type==='tier' && q.tier===sp.rarity){ q.progress++; changed=true; }
+    else if(q.type==='total'){ q.progress++; changed=true; }
+    else if(q.type==='gold' && isGold){ q.progress++; changed=true; }
+    if(!q.done && q.progress >= q.target){
+      q.done = true; state.tokens += q.reward; changed = true;
+      state.stats.questsCompleted = (state.stats.questsCompleted||0) + 1;
+      sfx.quest();
+      showToast(`Quest complete! +${fmt(q.reward)} tokens`);
+    }
+  });
+  if(changed){ saveState(); renderBalance(); checkAchievements(); }
+}
+function updateQuestsOnDepth(){
+  if(!state.quests) return;
+  let changed = false;
+  const level = currentDepthLevel();
+  state.quests.list.forEach(q=>{
+    if(q.done || q.type!=='depth') return;
+    q.progress = Math.max(0, level - q.startLevel);
+    if(q.progress >= q.target){
+      q.done = true; state.tokens += q.reward; changed = true;
+      state.stats.questsCompleted = (state.stats.questsCompleted||0) + 1;
+      sfx.quest();
+      showToast(`Quest complete! +${fmt(q.reward)} tokens`);
+    }
+  });
+  if(changed){ saveState(); renderBalance(); checkAchievements(); }
+}
+function renderQuests(){
+  ensureQuests();
+  const list = document.getElementById('questList');
+  list.innerHTML = '';
+  const msLeft = Math.max(0, 86400000 - (Date.now() - state.quests.generatedAt));
+  const hrs = Math.max(0, Math.ceil(msLeft/3600000));
+  document.getElementById('questRefresh').textContent = `New quests in about ${hrs}h`;
+  state.quests.list.forEach(q=>{
+    const pct = Math.min(100, Math.round((q.progress/q.target)*100));
+    const row = document.createElement('div');
+    row.className = 'quest-row' + (q.done ? ' done' : '');
+    row.innerHTML = `
+      <div class="quest-desc">${q.desc}${q.done ? ' ✓' : ''}</div>
+      <div class="quest-bar"><div class="quest-bar-fill" style="width:${pct}%"></div></div>
+      <div class="quest-sub">${Math.min(q.progress,q.target)}/${q.target} · +${fmt(q.reward)} tokens</div>
+    `;
+    list.appendChild(row);
+  });
+}
+window.addEventListener('resize', buildSnow);
+boot();
+</script>
+</body>
+</html>
